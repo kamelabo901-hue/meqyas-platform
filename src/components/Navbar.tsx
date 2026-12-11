@@ -6,6 +6,7 @@ import {
   Compass,
   Crown,
   BookOpen,
+  Gift,
   MapPin,
   Repeat,
   LineChart,
@@ -70,6 +71,14 @@ export default function Navbar() {
           >
             <LineChart className="w-4 h-4 text-emerald-600" />
             <span className="hidden md:inline">تقريري</span>
+          </Link>
+
+          <Link
+            href="/rewards"
+            className="flex items-center gap-1 text-xs sm:text-sm font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg transition"
+          >
+            <Gift className="w-4 h-4 text-indigo-600" />
+            <span>المكافآت</span>
           </Link>
 
           {student?.isPremium ? (

@@ -16,7 +16,11 @@ import {
 } from "lucide-react";
 import { EGYPT_GOVERNORATES } from "@/data/egyptGovernorates";
 import { SUBJECTS_META } from "@/data/subjectsMeta";
-import { ExamScope, getCurrentStudent } from "@/lib/platformStore";
+import {
+  captureIncomingReferralCode,
+  ExamScope,
+  getCurrentStudent,
+} from "@/lib/platformStore";
 import { StreamType, SubjectId } from "@/types/platform";
 
 function HomeContent() {
@@ -26,6 +30,7 @@ function HomeContent() {
   const [stream, setStream] = useState<StreamType>("science_bio");
   const [selectedSubject, setSelectedSubject] = useState<SubjectId>("physics");
   const [scope, setScope] = useState<ExamScope>("full");
+  const [invitedByCode, setInvitedByCode] = useState<string | null>(null);
 
   useEffect(() => {
     const saved = getCurrentStudent();
@@ -33,10 +38,16 @@ function HomeContent() {
       setGovernorate(saved.governorate);
       setStream(saved.stream);
     }
-    // Ad & Challenge Deep-Link overrides (?gov=الدقهلية&subject=chemistry&stream=science_math)
+    // Ad & Challenge Deep-Link overrides (?gov=الدقهلية&subject=chemistry&ref=MQ-XXXXX)
     const qGov = searchParams.get("gov");
     const qSub = searchParams.get("subject") as SubjectId | null;
     const qStream = searchParams.get("stream") as StreamType | null;
+    const qRef = searchParams.get("ref");
+
+    if (qRef && qRef.toUpperCase().startsWith("MQ-")) {
+      captureIncomingReferralCode(qRef);
+      setInvitedByCode(qRef.toUpperCase());
+    }
 
     if (qGov && EGYPT_GOVERNORATES.some((g) => g.name === qGov)) {
       setGovernorate(qGov);
@@ -88,6 +99,13 @@ function HomeContent() {
           </p>
 
           {/* Zero-Friction Start Box */}
+          {invitedByCode && (
+            <div className="max-w-2xl mx-auto mb-4 p-3.5 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs sm:text-sm font-extrabold">
+              🔥 صديقك دعاك لتحدي «مِقياس»! خلّص الامتحان في ١٥ دقيقة عشان تشوف
+              ترتيبك مقارنة بيه ويكسب هو مكافأته.
+            </div>
+          )}
+
           <div className="bg-white text-slate-900 rounded-3xl p-5 sm:p-7 shadow-2xl border border-slate-200 text-right max-w-2xl mx-auto">
             <div className="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">

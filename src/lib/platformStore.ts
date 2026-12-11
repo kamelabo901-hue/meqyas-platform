@@ -18,6 +18,8 @@ const KEYS = {
   CUSTOM_QUESTIONS: "meqyas_custom_questions_v1",
   LESSON_OVERRIDES: "meqyas_lesson_overrides_v1",
   SETTINGS: "meqyas_admin_settings_v1",
+  INCOMING_REF: "meqyas_incoming_ref_v1",
+  REFERRED_FRIENDS: "meqyas_referred_friends_v1",
 };
 
 export interface AdminSettings {
@@ -56,8 +58,60 @@ function safeWrite<T>(key: string, value: T): void {
   }
 }
 
+export function generateReferralCode(seed?: string): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  const base = seed || `${Date.now()}-${Math.random()}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i++) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0;
+  }
+  for (let i = 0; i < 5; i++) {
+    hash = (hash * 1664525 + 1013904223) >>> 0;
+    code += chars[hash % chars.length];
+  }
+  return `MQ-${code}`;
+}
+
+export function captureIncomingReferralCode(code: string): void {
+  const clean = code.trim().toUpperCase();
+  if (!clean || !clean.startsWith("MQ-")) return;
+  safeWrite(KEYS.INCOMING_REF, clean);
+}
+
+export function getIncomingReferralCode(): string | null {
+  return safeRead<string | null>(KEYS.INCOMING_REF, null);
+}
+
+export function getReferredFriends(): Array<{ name: string; createdAt: string }> {
+  return safeRead<Array<{ name: string; createdAt: string }>>(
+    KEYS.REFERRED_FRIENDS,
+    []
+  );
+}
+
+export function getStudentRewardEntitlements(student: StudentProfile | null) {
+  const isPremium = student?.isPremium ?? false;
+  const referrals = student?.successfulReferrals ?? 0;
+  return {
+    isPremium,
+    referrals,
+    unlockedWeakLessonsCount: isPremium
+      ? 3
+      : referrals >= 3
+      ? 3
+      : referrals >= 1
+      ? 2
+      : 1,
+    freePracticeRoundsLimit: isPremium ? 9999 : referrals >= 1 ? 3 : 1,
+    unlockedSummariesPerSubject: isPremium ? 999 : referrals >= 3 ? 3 : 1,
+    earnedSevenDayVip: referrals >= 5,
+  };
+}
+
 export async function syncWithCloudServer(): Promise<{
   isPremium: boolean;
+  successfulReferrals: number;
   storageMode: "supabase" | "local";
 } | null> {
   if (typeof window === "undefined") return null;
@@ -66,6 +120,7 @@ export async function syncWithCloudServer(): Promise<{
     const qs = new URLSearchParams();
     if (stu?.id) qs.set("studentId", stu.id);
     if (stu?.phone) qs.set("phone", stu.phone);
+    if (stu?.referralCode) qs.set("referralCode", stu.referralCode);
 
     const res = await fetch(`/api/public/sync?${qs.toString()}`, {
       cache: "no-store",
@@ -77,6 +132,12 @@ export async function syncWithCloudServer(): Promise<{
       lessonOverrides: Record<string, Partial<Lesson>>;
       rankingAttempts: ExamAttempt[];
       isPremium: boolean;
+      referralStats?: {
+        referralCode: string;
+        successfulReferrals: number;
+        referredFriends: Array<{ name: string; createdAt: string }>;
+        vipExpiresAt?: string;
+      };
       storageMode: "supabase" | "local";
     };
 
@@ -90,11 +151,29 @@ export async function syncWithCloudServer(): Promise<{
     if (Array.isArray(data.rankingAttempts)) {
       safeWrite(KEYS.CLOUD_ATTEMPTS, data.rankingAttempts);
     }
-    if (stu && data.isPremium && !stu.isPremium) {
-      saveCurrentStudent({ ...stu, isPremium: true });
+    if (data.referralStats?.referredFriends) {
+      safeWrite(KEYS.REFERRED_FRIENDS, data.referralStats.referredFriends);
+    }
+    const syncedReferrals = data.referralStats?.successfulReferrals ?? 0;
+    if (stu) {
+      const nextStu: StudentProfile = {
+        ...stu,
+        isPremium: Boolean(stu.isPremium || data.isPremium),
+        referralCode:
+          data.referralStats?.referralCode ||
+          stu.referralCode ||
+          generateReferralCode(stu.id),
+        successfulReferrals: syncedReferrals,
+        vipExpiresAt: data.referralStats?.vipExpiresAt || stu.vipExpiresAt,
+      };
+      saveCurrentStudent(nextStu);
     }
 
-    return { isPremium: data.isPremium, storageMode: data.storageMode };
+    return {
+      isPremium: data.isPremium,
+      successfulReferrals: syncedReferrals,
+      storageMode: data.storageMode,
+    };
   } catch {
     return null;
   }

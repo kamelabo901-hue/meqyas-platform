@@ -12,7 +12,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { SUBJECTS_META } from "@/data/subjectsMeta";
-import { getAllLessons, getCurrentStudent } from "@/lib/platformStore";
+import {
+  getAllLessons,
+  getCurrentStudent,
+  getStudentRewardEntitlements,
+} from "@/lib/platformStore";
 import { Lesson, SubjectId } from "@/types/platform";
 
 function SummariesView() {
@@ -26,10 +30,13 @@ function SummariesView() {
   );
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [isPremium, setIsPremium] = useState(false);
+  const [unlockedCount, setUnlockedCount] = useState(1);
 
   useEffect(() => {
     setLessons(getAllLessons(subjectId));
-    setIsPremium(getCurrentStudent()?.isPremium ?? false);
+    const ent = getStudentRewardEntitlements(getCurrentStudent());
+    setIsPremium(ent.isPremium);
+    setUnlockedCount(ent.unlockedSummariesPerSubject);
   }, [subjectId]);
 
   const activeSubjects = SUBJECTS_META.filter((s) => s.available);
@@ -83,7 +90,7 @@ function SummariesView() {
       {/* Lesson Summary Cards */}
       <div className="space-y-5 no-copy-summary">
         {lessons.map((lesson, idx) => {
-          const isUnlocked = idx === 0 || isPremium;
+          const isUnlocked = idx < unlockedCount || isPremium;
 
           return (
             <div

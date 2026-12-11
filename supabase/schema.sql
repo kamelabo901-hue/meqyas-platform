@@ -11,10 +11,27 @@ create table if not exists public.students (
   governorate text not null,
   stream text not null default 'science_bio',
   is_premium boolean not null default false,
+  referral_code text unique,
+  referred_by text,
+  successful_referrals integer not null default 0,
+  vip_expires_at timestamptz,
   created_at timestamptz not null default now()
 );
 
 create index if not exists idx_students_phone on public.students (phone);
+create index if not exists idx_students_ref_code on public.students (referral_code);
+
+create table if not exists public.referrals (
+  id text primary key,
+  referrer_code text not null,
+  referee_student_id text not null,
+  referee_name text not null,
+  referee_phone text not null,
+  created_at timestamptz not null default now(),
+  unique (referrer_code, referee_phone)
+);
+
+create index if not exists idx_referrals_code on public.referrals (referrer_code);
 
 create table if not exists public.exam_attempts (
   id text primary key,
@@ -63,6 +80,7 @@ create table if not exists public.platform_config (
 -- تفعيل Row Level Security حتى لا يتمكن أي طالب من التعديل المباشر من المتصفح
 -- كل العمليات الحساسة تتم عبر السيرفر باستخدام SUPABASE_SERVICE_ROLE_KEY
 alter table public.students enable row level security;
+alter table public.referrals enable row level security;
 alter table public.exam_attempts enable row level security;
 alter table public.payment_requests enable row level security;
 alter table public.platform_config enable row level security;

@@ -4,6 +4,8 @@ import {
   dbCreatePaymentRequest,
   dbGetAllAttempts,
   dbGetPublicConfig,
+  dbGetStudentReferralStats,
+  dbRecordReferralIfEligible,
   dbSaveAttempt,
   dbUpsertStudent,
 } from "@/lib/serverDb";
@@ -17,16 +19,23 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const studentId = searchParams.get("studentId") || "";
   const phone = searchParams.get("phone") || "";
+  const referralCode = searchParams.get("referralCode") || "";
 
-  const [config, attempts, isPremium] = await Promise.all([
+  const [config, attempts, isPremium, referralStats] = await Promise.all([
     dbGetPublicConfig(),
     dbGetAllAttempts(),
     studentId || phone
       ? dbCheckStudentVip(studentId, phone)
       : Promise.resolve(false),
+    studentId || phone || referralCode
+      ? dbGetStudentReferralStats(studentId, phone, referralCode)
+      : Promise.resolve({
+          referralCode: "",
+          successfulReferrals: 0,
+          referredFriends: [],
+        }),
   ]);
 
-  // Return lightweight ranking metadata for all attempts + full config
   const rankingAttempts = attempts.map((a) => ({
     id: a.id,
     studentName: a.studentName,
@@ -48,6 +57,7 @@ export async function GET(req: Request) {
     lessonOverrides: config.lessonOverrides,
     rankingAttempts,
     isPremium,
+    referralStats,
     storageMode: config.storageMode,
   });
 }
@@ -63,13 +73,20 @@ export async function POST(req: Request) {
 
     if (body.action === "save_attempt") {
       let isPremium = false;
+      let referralCredited = false;
       if (body.student) {
         isPremium = await dbUpsertStudent(body.student);
+        if (body.student.referredBy) {
+          referralCredited = await dbRecordReferralIfEligible({
+            referrerCode: body.student.referredBy,
+            refereeStudent: body.student,
+          });
+        }
       }
       if (body.attempt) {
         await dbSaveAttempt(body.attempt);
       }
-      return NextResponse.json({ ok: true, isPremium });
+      return NextResponse.json({ ok: true, isPremium, referralCredited });
     }
 
     if (body.action === "submit_payment" && body.payment) {

@@ -27,11 +27,13 @@ import RankShareCardModal from "@/components/RankShareCardModal";
 import { getSubjectMeta } from "@/data/curriculumIndex";
 import { calculateRealRanking } from "@/lib/diagnosticEngine";
 import {
+  generateReferralCode,
   getAdminSettings,
   getAllAttempts,
   getAllQuestions,
   getAttemptById,
   getCurrentStudent,
+  getStudentRewardEntitlements,
 } from "@/lib/platformStore";
 import { ExamAttempt, StudentProfile } from "@/types/platform";
 
@@ -83,7 +85,10 @@ export default function ResultsDiagnosisPage() {
   }
 
   const subjectMeta = getSubjectMeta(attempt.subjectId);
-  const isPremium = student?.isPremium ?? false;
+  const entitlements = getStudentRewardEntitlements(student);
+  const isPremium = entitlements.isPremium;
+  const myRefCode =
+    student?.referralCode || generateReferralCode(student?.id || attempt.id);
   const scorePercent =
     attempt.total > 0 ? Math.round((attempt.score / attempt.total) * 100) : 0;
 
@@ -112,7 +117,7 @@ export default function ResultsDiagnosisPage() {
         : `على الجمهورية من أصل ${ranking.totalParticipants} طالب`
     }!\nاتحداك تكسر رقمي في ١٥ دقيقة من غير تسجيل:\n${origin}/?gov=${encodeURIComponent(
       attempt.governorate
-    )}`;
+    )}&subject=${attempt.subjectId}&ref=${encodeURIComponent(myRefCode)}`;
 
     try {
       if (navigator.share) {
@@ -261,7 +266,12 @@ export default function ResultsDiagnosisPage() {
         <div className="space-y-3.5">
           {weakestThree.map((item, idx) => {
             const isFreeFirstLesson = idx === 0;
-            const isUnlocked = isFreeFirstLesson || isPremium;
+            const isUnlockedByReferral =
+              !isFreeFirstLesson &&
+              !isPremium &&
+              idx < entitlements.unlockedWeakLessonsCount;
+            const isUnlocked =
+              idx < entitlements.unlockedWeakLessonsCount || isPremium;
 
             return (
               <div
@@ -292,6 +302,11 @@ export default function ResultsDiagnosisPage() {
                       {isFreeFirstLesson && !isPremium && (
                         <span className="text-[11px] font-extrabold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
                           مفتوح مجاناً للتجربة
+                        </span>
+                      )}
+                      {isUnlockedByReferral && (
+                        <span className="text-[11px] font-extrabold bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">
+                          🎁 مفتوح بمكافأة دعوة صحابك
                         </span>
                       )}
                     </div>
@@ -327,13 +342,23 @@ export default function ResultsDiagnosisPage() {
                       <ArrowLeft className="w-4 h-4" />
                     </Link>
                   ) : (
-                    <Link
-                      href={`/subscribe?attemptId=${attempt.id}`}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm shrink-0 transition"
-                    >
-                      <Lock className="w-4 h-4 text-amber-400" />
-                      <span>افتح العلاج والملخصات</span>
-                    </Link>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                      <Link
+                        href="/rewards"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs transition"
+                      >
+                        <span>
+                          افتحه مجاناً بدعوة {idx === 1 ? "صديق" : "٣ صحاب"}
+                        </span>
+                      </Link>
+                      <Link
+                        href={`/subscribe?attemptId=${attempt.id}`}
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs transition"
+                      >
+                        <Lock className="w-3.5 h-3.5 text-amber-400" />
+                        <span>أو تفعيل VIP</span>
+                      </Link>
+                    </div>
                   )}
                 </div>
               </div>

@@ -80,6 +80,19 @@ export interface StudentProfile {
   governorate: string;
   stream: StreamType;
   isPremium: boolean;
+  referralCode?: string;
+  referredBy?: string;
+  successfulReferrals?: number;
+  vipExpiresAt?: string;
+  createdAt: string;
+}
+
+export interface ReferralRecord {
+  id: string;
+  referrerCode: string;
+  refereeStudentId: string;
+  refereeName: string;
+  refereePhone: string;
   createdAt: string;
 }
 

@@ -19,6 +19,7 @@ import {
   getAllLessons,
   getAllQuestions,
   getCurrentStudent,
+  getStudentRewardEntitlements,
 } from "@/lib/platformStore";
 import { Lesson, Question, SubjectId } from "@/types/platform";
 
@@ -44,6 +45,7 @@ export default function UnlimitedPracticePage() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [weakLessonIds, setWeakLessonIds] = useState<string[]>([]);
   const [isPremium, setIsPremium] = useState(false);
+  const [freeRoundsLimit, setFreeRoundsLimit] = useState(1);
   const [freeRoundsUsed, setFreeRoundsUsed] = useState(0);
 
   // Active Quiz Session
@@ -53,7 +55,9 @@ export default function UnlimitedPracticePage() {
 
   useEffect(() => {
     const stu = getCurrentStudent();
-    setIsPremium(stu?.isPremium ?? false);
+    const ent = getStudentRewardEntitlements(stu);
+    setIsPremium(ent.isPremium);
+    setFreeRoundsLimit(ent.freePracticeRoundsLimit);
 
     const ls = getAllLessons(subjectId);
     setLessons(ls);
@@ -75,7 +79,7 @@ export default function UnlimitedPracticePage() {
   }, [subjectId]);
 
   const lockedByPaywall =
-    !isPremium && (freeRoundsUsed >= 1 || questionLimit > 5);
+    !isPremium && (freeRoundsUsed >= freeRoundsLimit || questionLimit > 5);
 
   const generateAdaptiveExam = () => {
     if (lockedByPaywall) return;
@@ -134,7 +138,8 @@ export default function UnlimitedPracticePage() {
 
         {!isPremium && (
           <span className="text-xs font-extrabold bg-amber-50 text-amber-900 border border-amber-300 px-3.5 py-2 rounded-2xl shrink-0">
-            متاح جولة تجريبية مجانية ({Math.max(0, 1 - freeRoundsUsed)} متبقية)
+            جولات مجانية متبقية ({Math.max(0, freeRoundsLimit - freeRoundsUsed)} من{" "}
+            {freeRoundsLimit})
           </span>
         )}
       </div>

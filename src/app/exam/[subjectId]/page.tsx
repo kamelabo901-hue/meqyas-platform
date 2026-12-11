@@ -17,9 +17,11 @@ import { getSubjectMeta } from "@/data/curriculumIndex";
 import { evaluateDiagnosticExam } from "@/lib/diagnosticEngine";
 import {
   ExamScope,
+  generateReferralCode,
   getAllLessons,
   getCurrentStudent,
   getDiagnosticQuestionsForSubject,
+  getIncomingReferralCode,
   saveCurrentStudent,
   saveExamAttempt,
 } from "@/lib/platformStore";
@@ -77,6 +79,12 @@ function ExamRunner() {
         governorate,
         stream,
         isPremium: existing?.isPremium || false,
+        referralCode:
+          existing?.referralCode || generateReferralCode(studentId),
+        referredBy:
+          existing?.referredBy || getIncomingReferralCode() || undefined,
+        successfulReferrals: existing?.successfulReferrals || 0,
+        vipExpiresAt: existing?.vipExpiresAt,
         createdAt: existing?.createdAt || new Date().toISOString(),
       };
       saveCurrentStudent(profile);

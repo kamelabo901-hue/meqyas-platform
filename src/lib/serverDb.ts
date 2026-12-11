@@ -6,6 +6,7 @@ import {
   Lesson,
   PaymentRequest,
   Question,
+  ReferralRecord,
   StudentProfile,
 } from "@/types/platform";
 
@@ -27,6 +28,7 @@ export const DEFAULT_SERVER_SETTINGS: ServerSettings = {
 
 interface LocalDbShape {
   students: StudentProfile[];
+  referrals: ReferralRecord[];
   attempts: ExamAttempt[];
   payments: PaymentRequest[];
   settings: ServerSettings;
@@ -36,6 +38,7 @@ interface LocalDbShape {
 
 const DEFAULT_LOCAL_DB: LocalDbShape = {
   students: [],
+  referrals: [],
   attempts: [],
   payments: [],
   settings: DEFAULT_SERVER_SETTINGS,
@@ -65,6 +68,7 @@ function readLocalDb(): LocalDbShape {
     const parsed = JSON.parse(raw) as Partial<LocalDbShape>;
     return {
       students: parsed.students || [],
+      referrals: parsed.referrals || [],
       attempts: parsed.attempts || [],
       payments: parsed.payments || [],
       settings: { ...DEFAULT_SERVER_SETTINGS, ...(parsed.settings || {}) },
@@ -222,6 +226,8 @@ export async function dbUpsertStudent(student: StudentProfile): Promise<boolean>
       governorate: student.governorate,
       stream: student.stream,
       is_premium: alreadyVip,
+      referral_code: student.referralCode || null,
+      referred_by: student.referredBy || null,
     });
     return alreadyVip;
   }
@@ -232,12 +238,193 @@ export async function dbUpsertStudent(student: StudentProfile): Promise<boolean>
   );
   const alreadyVip = existing?.isPremium || student.isPremium || false;
   if (existing) {
-    Object.assign(existing, student, { isPremium: alreadyVip });
+    Object.assign(existing, student, {
+      isPremium: alreadyVip,
+      referralCode: existing.referralCode || student.referralCode,
+      successfulReferrals: existing.successfulReferrals || 0,
+      vipExpiresAt: existing.vipExpiresAt || student.vipExpiresAt,
+    });
   } else {
-    local.students.unshift({ ...student, isPremium: alreadyVip });
+    local.students.unshift({
+      ...student,
+      isPremium: alreadyVip,
+      successfulReferrals: 0,
+    });
   }
   writeLocalDb(local);
   return alreadyVip;
+}
+
+export interface StudentReferralStats {
+  referralCode: string;
+  successfulReferrals: number;
+  referredFriends: Array<{ name: string; createdAt: string }>;
+  vipExpiresAt?: string;
+}
+
+export async function dbRecordReferralIfEligible(params: {
+  referrerCode?: string;
+  refereeStudent: StudentProfile;
+}): Promise<boolean> {
+  const code = params.referrerCode?.trim().toUpperCase();
+  const referee = params.refereeStudent;
+  if (!code || !referee.phone) return false;
+  // Block obvious self-referral by code
+  if (referee.referralCode && referee.referralCode.toUpperCase() === code) {
+    return false;
+  }
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    // Verify referrer exists and isn't the same phone number
+    const { data: referrer } = await sb
+      .from("students")
+      .select("id, phone, successful_referrals, is_premium")
+      .eq("referral_code", code)
+      .maybeSingle();
+
+    if (!referrer || referrer.phone === referee.phone || referrer.id === referee.id) {
+      return false;
+    }
+
+    const { error } = await sb.from("referrals").insert({
+      id: `ref-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      referrer_code: code,
+      referee_student_id: referee.id,
+      referee_name: referee.name,
+      referee_phone: referee.phone,
+    });
+    if (error) return false; // Duplicate (unique referrer_code + referee_phone)
+
+    const { count } = await sb
+      .from("referrals")
+      .select("*", { count: "exact", head: true })
+      .eq("referrer_code", code);
+
+    const newCount = count ?? (referrer.successful_referrals || 0) + 1;
+    const patch: Record<string, unknown> = {
+      successful_referrals: newCount,
+    };
+    if (newCount >= 5 && !referrer.is_premium) {
+      patch.is_premium = true;
+      patch.vip_expires_at = new Date(
+        Date.now() + 7 * 24 * 60 * 60 * 1000
+      ).toISOString();
+    }
+    await sb.from("students").update(patch).eq("id", referrer.id);
+    return true;
+  }
+
+  // Local server DB mode
+  const local = readLocalDb();
+  const referrer = local.students.find(
+    (s) => s.referralCode?.toUpperCase() === code
+  );
+  if (!referrer || referrer.phone === referee.phone || referrer.id === referee.id) {
+    return false;
+  }
+
+  const alreadyCredited = local.referrals.some(
+    (r) =>
+      r.referrerCode.toUpperCase() === code && r.refereePhone === referee.phone
+  );
+  if (alreadyCredited) return false;
+
+  local.referrals.unshift({
+    id: `ref-${Date.now()}`,
+    referrerCode: code,
+    refereeStudentId: referee.id,
+    refereeName: referee.name,
+    refereePhone: referee.phone,
+    createdAt: new Date().toISOString(),
+  });
+
+  const newCount = local.referrals.filter(
+    (r) => r.referrerCode.toUpperCase() === code
+  ).length;
+  referrer.successfulReferrals = newCount;
+  if (newCount >= 5 && !referrer.isPremium) {
+    referrer.isPremium = true;
+    referrer.vipExpiresAt = new Date(
+      Date.now() + 7 * 24 * 60 * 60 * 1000
+    ).toISOString();
+  }
+  writeLocalDb(local);
+  return true;
+}
+
+export async function dbGetStudentReferralStats(
+  studentId: string,
+  phone: string,
+  referralCode: string
+): Promise<StudentReferralStats> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const filters: string[] = [];
+    if (studentId) filters.push(`id.eq.${studentId}`);
+    if (phone) filters.push(`phone.eq.${phone}`);
+    if (referralCode) filters.push(`referral_code.eq.${referralCode}`);
+
+    let resolvedCode = referralCode;
+    let vipExpiresAt: string | undefined;
+
+    if (filters.length > 0) {
+      const { data: stu } = await sb
+        .from("students")
+        .select("referral_code, vip_expires_at")
+        .or(filters.join(","))
+        .limit(1)
+        .maybeSingle();
+      if (stu?.referral_code) resolvedCode = stu.referral_code;
+      if (stu?.vip_expires_at) vipExpiresAt = stu.vip_expires_at;
+    }
+
+    if (!resolvedCode) {
+      return { referralCode: "", successfulReferrals: 0, referredFriends: [] };
+    }
+
+    const { data: refs } = await sb
+      .from("referrals")
+      .select("referee_name, created_at")
+      .eq("referrer_code", resolvedCode)
+      .order("created_at", { ascending: false });
+
+    const friends = (refs || []).map((r) => ({
+      name: r.referee_name,
+      createdAt: r.created_at,
+    }));
+
+    return {
+      referralCode: resolvedCode,
+      successfulReferrals: friends.length,
+      referredFriends: friends,
+      vipExpiresAt,
+    };
+  }
+
+  const local = readLocalDb();
+  const stu = local.students.find(
+    (s) =>
+      (studentId && s.id === studentId) ||
+      (phone && s.phone === phone) ||
+      (referralCode && s.referralCode === referralCode)
+  );
+  const resolvedCode = stu?.referralCode || referralCode || "";
+  if (!resolvedCode) {
+    return { referralCode: "", successfulReferrals: 0, referredFriends: [] };
+  }
+  const refs = local.referrals.filter(
+    (r) => r.referrerCode.toUpperCase() === resolvedCode.toUpperCase()
+  );
+  return {
+    referralCode: resolvedCode,
+    successfulReferrals: refs.length,
+    referredFriends: refs.map((r) => ({
+      name: r.refereeName,
+      createdAt: r.createdAt,
+    })),
+    vipExpiresAt: stu?.vipExpiresAt,
+  };
 }
 
 export async function dbCheckStudentVip(
