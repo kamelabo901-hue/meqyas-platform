@@ -143,6 +143,7 @@ export default function ProgressReportPage() {
             total={totalPossible}
             stream={student?.stream || attempts[0].stream}
             studentName={student?.name || attempts[0].studentName}
+            isPremium={isPremium}
           />
         );
       })()}

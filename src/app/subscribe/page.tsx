@@ -156,8 +156,10 @@ function SubscribeFlow() {
         <h1 className="text-2xl sm:text-4xl font-black text-slate-900 mt-3 mb-2">
           اشترك في الباقة الكاملة لـ «مِقياس»
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600">
-          تفعيل سريع بفودافون كاش أو انستاباي — شاملة الفيزياء والكيمياء والعربي
+        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          اشتراكك معانا بـ <strong>أقل من تمن حصة درس واحد في الشهر</strong> —
+          شامل الفيزياء والكيمياء والعربي، وهنفضل معاك بامتحانات ذكية وملخصات
+          التريكات لحد ما تقفّل كل نقط ضعفك وتوصل لكلية أحلامك!
         </p>
       </div>
 

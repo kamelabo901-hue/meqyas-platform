@@ -250,6 +250,8 @@ export default function ResultsDiagnosisPage() {
         total={attempt.total}
         stream={attempt.stream}
         studentName={attempt.studentName}
+        isPremium={isPremium}
+        attemptId={attempt.id}
       />
 
       {/* 2. Exact 3 Weakest Lessons Diagnosis Card */}

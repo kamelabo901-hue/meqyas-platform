@@ -1,6 +1,14 @@
 "use client";
 
-import { GraduationCap, HeartHandshake, Sparkles, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Crown,
+  GraduationCap,
+  HeartHandshake,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import { predictEndOfYearOutcome } from "@/lib/collegePredictor";
 import { StreamType } from "@/types/platform";
 
@@ -9,6 +17,8 @@ interface Props {
   total: number;
   stream: StreamType;
   studentName?: string;
+  isPremium?: boolean;
+  attemptId?: string;
 }
 
 export default function CollegeForecastCard({
@@ -16,6 +26,8 @@ export default function CollegeForecastCard({
   total,
   stream,
   studentName,
+  isPremium = false,
+  attemptId,
 }: Props) {
   const forecast = predictEndOfYearOutcome({
     score,
@@ -107,17 +119,43 @@ export default function CollegeForecastCard({
         </div>
       </div>
 
-      {/* Warm Motivational Message */}
+      {/* Warm Motivational Message + Direct Subscription Trigger */}
       <div className={`rounded-2xl p-4 sm:p-5 border ${toneBox}`}>
         <div className="flex items-start gap-3">
           <HeartHandshake className="w-6 h-6 shrink-0 mt-0.5 text-blue-600" />
-          <div>
+          <div className="flex-1">
             <h3 className="font-black text-sm sm:text-base mb-1">
               {forecast.motivationTitle}
             </h3>
             <p className="text-xs sm:text-sm leading-relaxed font-semibold opacity-90">
               {forecast.motivationMessage}
             </p>
+
+            {!isPremium && (
+              <div className="mt-4 pt-3.5 border-t border-slate-900/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs sm:text-sm font-black text-slate-900 leading-relaxed">
+                  💡 <strong>لو اشتركت معانا في «مِقياس»</strong> (أقل من تمن حصة
+                  درس واحد في الشهر!)، هنمسك الـ ٣ دروس دول نقفّلهم بامتحانات
+                  ذكية وملخصات التريكات لحد ما توصل إن شاء الله لـ{" "}
+                  <span className="text-emerald-700 underline">
+                    {forecast.potentialCollege}
+                  </span>
+                  !
+                </p>
+                <Link
+                  href={
+                    attemptId
+                      ? `/subscribe?attemptId=${attemptId}`
+                      : "/subscribe"
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-blue-700 text-white font-black text-xs shrink-0 shadow-md transition"
+                >
+                  <Crown className="w-4 h-4 text-amber-400" />
+                  <span>اشترك معانا واقفل ثغراتك</span>
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>
