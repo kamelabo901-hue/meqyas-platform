@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  AlertTriangle,
   ArrowLeft,
   BookOpen,
   CheckCircle2,
@@ -97,6 +96,17 @@ export default function ResultsDiagnosisPage() {
   const weakestThree = attempt.weakestThreeLessonIds
     .map((id) => attempt.lessonBreakdown.find((b) => b.lessonId === id))
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
+  const nextAccessibleLesson = weakestThree.find(
+    (lesson, index) =>
+      !lesson.remedialCompleted && (isPremium || index < entitlements.unlockedWeakLessonsCount)
+  );
+  const nextLockedLesson = weakestThree.find(
+    (lesson, index) =>
+      !lesson.remedialCompleted && !isPremium && index >= entitlements.unlockedWeakLessonsCount
+  );
+  const additionalWeaknesses = weakestThree.filter(
+    (lesson) => lesson.lessonId !== nextAccessibleLesson?.lessonId
+  );
 
   const allSubjectDiag = getAllQuestions(attempt.subjectId).filter(
     (q) => q.phase === "diagnostic"
@@ -206,76 +216,46 @@ export default function ResultsDiagnosisPage() {
                 <p className="font-bold">
                   محافظة {attempt.governorate} فيها حالياً{" "}
                   {ranking.governorateCurrentCount} طالب — فاضل{" "}
-                  {ranking.remainingToUnlockGov} طالب ويتفتح الترتيب الداخلي
-                  لمحافظتك! شير التحدي لصحابك في الدرس.
+                  {ranking.remainingToUnlockGov} طالب علشان يظهر ترتيب
+                  محافظتك بشكل أدق.
                 </p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Viral Challenge Share Bar */}
-        <div className="mt-6 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm text-slate-300 font-semibold">
-            تفتكر صحابك في الدرس هيجيبوا أعلى منك ولا أقل؟
-          </p>
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setShowImageCard(true)}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-black text-xs sm:text-sm transition"
-            >
-              <ImageIcon className="w-4 h-4 text-amber-300" />
-              <span>تحميل صورة ترتيبي</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleShareChallenge}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm transition"
-            >
-              <Share2 className="w-4 h-4" />
-              <span>
-                {copiedChallenge
-                  ? "تم نسخ التحدي!"
-                  : "اتحدى صاحبك في نفس الامتحان"}
-              </span>
-            </button>
-          </div>
-        </div>
       </div>
 
-      {/* 1.5 End-of-Year Score & College Forecast + Motivation */}
-      <CollegeForecastCard
-        score={attempt.score}
-        total={attempt.total}
-        stream={attempt.stream}
-        studentName={attempt.studentName}
-        isPremium={isPremium}
-        attemptId={attempt.id}
-      />
-
-      {/* 2. Exact 3 Weakest Lessons Diagnosis Card */}
-      <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-rose-200 shadow-sm">
+      {/* Start with one clear next step before showing extra analysis. */}
+      <div className="path-card bg-[#fffdf5] p-6 sm:p-7">
         <div className="flex items-start gap-3 mb-5">
-          <div className="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-            <AlertTriangle className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-2xl bg-[#e8f8dc] text-[#368b0b] flex items-center justify-center shrink-0">
+            <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <span className="text-xs font-extrabold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full">
-              التشخيص الدقيق لنقط ضعفك
+            <span className="text-xs font-extrabold text-[#368b0b] bg-[#e8f8dc] px-2.5 py-0.5 rounded-full">
+              خطوتك التالية
             </span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
-              أنت ضعيف في ٣ دروس بالتحديد:
+              {nextAccessibleLesson
+                ? "ابدأ بالدرس التالي"
+                : nextLockedLesson
+                ? "أنهيت الدروس المفتوحة"
+                : "جاهز تقيس تقدمك؟"}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
-              الـ ٣ دروس دول هم السبب الرئيسي في الدرجات اللي ضاعت منك — ابدأ
-              بعلاج الدرس الأول مجاناً دلوقتي وشوف مستواك وترتيبك بيعلى فوراً!
+              {nextAccessibleLesson
+                ? `الدرس اللي تبدأ به هو: ${nextAccessibleLesson.lessonTitle}.`
+                : nextLockedLesson
+                ? `الدرس التالي هو: ${nextLockedLesson.lessonTitle}. افتح خطوته من هنا.`
+                : "أعد القياس علشان تعرف خطوتك التالية."}
             </p>
           </div>
         </div>
 
         <div className="space-y-3.5">
-          {weakestThree.map((item, idx) => {
+          {nextAccessibleLesson && [nextAccessibleLesson].map((item) => {
+            const idx = weakestThree.findIndex((lesson) => lesson.lessonId === item.lessonId);
             const isFreeFirstLesson = idx === 0;
             const isUnlockedByReferral =
               !isFreeFirstLesson &&
@@ -291,7 +271,7 @@ export default function ResultsDiagnosisPage() {
                   item.remedialCompleted
                     ? "border-emerald-300 bg-emerald-50/40"
                     : isFreeFirstLesson
-                    ? "border-blue-500 bg-blue-50/40"
+                    ? "border-[#58cc02] bg-[#f3ffe4]"
                     : "border-slate-200 bg-slate-50/60"
                 }`}
               >
@@ -301,11 +281,11 @@ export default function ResultsDiagnosisPage() {
                       <span
                         className={`text-[11px] font-black px-2.5 py-0.5 rounded-full ${
                           idx === 0
-                            ? "bg-rose-600 text-white"
+                            ? "bg-[#58cc02] text-white"
                             : "bg-rose-100 text-rose-800"
                         }`}
                       >
-                        نقطة ضعف #{idx + 1}
+                        {idx === 0 ? "ابدأ هنا" : `بعدها · ${idx + 1}`}
                       </span>
                       <span className="text-xs text-slate-500 font-semibold">
                         {item.chapterTitle}
@@ -342,13 +322,13 @@ export default function ResultsDiagnosisPage() {
                   {isUnlocked ? (
                     <Link
                       href={`/remedial/${item.lessonId}?attemptId=${attempt.id}`}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shrink-0 shadow-md shadow-blue-600/20 transition"
+                      className="path-cta inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-white font-black text-xs sm:text-sm shrink-0"
                     >
                       <PlayCircle className="w-4 h-4" />
                       <span>
                         {item.remedialCompleted
                           ? "مراجعة الدرس والامتحان الثاني"
-                          : "ابدأ العلاج + PhET + امتحان الإنقاذ"}
+                          : "ابدأ علاج الدرس"}
                       </span>
                       <ArrowLeft className="w-4 h-4" />
                     </Link>
@@ -376,7 +356,104 @@ export default function ResultsDiagnosisPage() {
             );
           })}
         </div>
+
+        {!nextAccessibleLesson && (
+          <div className="mt-4">
+            {nextLockedLesson ? (
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/rewards"
+                  className="inline-flex items-center justify-center rounded-xl bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-800 hover:bg-indigo-100"
+                >
+                  افتح الدرس بمكافأة دعوة
+                </Link>
+                <Link
+                  href={`/subscribe?attemptId=${attempt.id}`}
+                  className="inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800"
+                >
+                  افتح باقي الخطة
+                </Link>
+              </div>
+            ) : (
+              <Link
+                href={`/exam/${attempt.subjectId}?${new URLSearchParams({
+                  gov: attempt.governorate,
+                  stream: attempt.stream,
+                  scope: "full",
+                }).toString()}`}
+                className="path-cta inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black"
+              >
+                اختبر تقدمك الآن
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+            )}
+          </div>
+        )}
+
+        {additionalWeaknesses.length > 0 && (
+          <details className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <summary className="cursor-pointer text-sm font-bold text-slate-700">
+              عرض باقي نقاط الضعف ({additionalWeaknesses.length})
+            </summary>
+            <div className="mt-3 space-y-2">
+              {additionalWeaknesses.map((item) => {
+                const idx = weakestThree.findIndex((lesson) => lesson.lessonId === item.lessonId);
+                const isUnlocked =
+                  idx < entitlements.unlockedWeakLessonsCount || isPremium;
+
+                return (
+                  <div
+                    key={item.lessonId}
+                    className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-slate-500">
+                        الخطوة {idx + 1} · {item.chapterTitle}
+                      </p>
+                      <p className="mt-1 font-extrabold text-slate-900">
+                        {item.lessonTitle}
+                      </p>
+                    </div>
+                    {isUnlocked ? (
+                      <Link
+                        href={`/remedial/${item.lessonId}?attemptId=${attempt.id}`}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                      >
+                        <PlayCircle className="h-4 w-4" />
+                        افتح الدرس
+                      </Link>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        <Link
+                          href="/rewards"
+                          className="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100"
+                        >
+                          افتحه بمكافأة دعوة
+                        </Link>
+                        <Link
+                          href={`/subscribe?attemptId=${attempt.id}`}
+                          className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                        >
+                          فتح VIP
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </details>
+        )}
       </div>
+
+      <CollegeForecastCard
+        score={attempt.score}
+        total={attempt.total}
+        stream={attempt.stream}
+        studentName={attempt.studentName}
+        isPremium={isPremium}
+        attemptId={attempt.id}
+      />
 
       {/* 3. Full Subject Mastery Breakdown + Paid Summaries Banner */}
       <div className="grid grid-cols-1 md:grid-cols-5 gap-5">
@@ -559,6 +636,30 @@ export default function ResultsDiagnosisPage() {
           <ArrowLeft className="w-4 h-4 text-slate-400" />
         </Link>
       </div>
+
+      <details className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+        <summary className="cursor-pointer text-sm font-bold text-slate-600">
+          مشاركة النتيجة مع أصحابك
+        </summary>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowImageCard(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
+          >
+            <ImageIcon className="h-4 w-4" />
+            تحميل صورة الترتيب
+          </button>
+          <button
+            type="button"
+            onClick={handleShareChallenge}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
+          >
+            <Share2 className="h-4 w-4" />
+            {copiedChallenge ? "تم نسخ التحدي" : "إرسال التحدي"}
+          </button>
+        </div>
+      </details>
 
       <RankShareCardModal
         open={showImageCard}

@@ -4,15 +4,108 @@
 
 :root {
   color-scheme: light;
+  --page-canvas: #f7f8ef;
+  --path-green: #58cc02;
+  --path-green-dark: #46a302;
+  --path-ink: #263528;
 }
 
 html,
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--page-canvas);
+  color: var(--path-ink);
   user-select: auto;
   overflow-x: hidden;
   max-width: 100vw;
+}
+
+.path-card {
+  border: 2px solid #e6e9dc;
+  border-bottom-width: 5px;
+  border-radius: 1.75rem;
+  background: #fff;
+}
+
+.path-cta {
+  color: #fff;
+  background: var(--path-green);
+  box-shadow: 0 4px 0 var(--path-green-dark);
+  transition: background-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.path-cta:hover {
+  background: #50bd00;
+}
+
+.path-cta:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--path-green-dark);
+}
+
+.path-cta:disabled {
+  color: #fff;
+  background: #cbd5c0;
+  box-shadow: 0 4px 0 #b5c0aa;
+  transform: none;
+}
+
+.learning-path {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.learning-path-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.8rem;
+}
+
+.learning-path-step:not(:last-child)::after {
+  position: absolute;
+  top: 2.65rem;
+  right: 1.2rem;
+  height: 1rem;
+  border-right: 3px dashed #d9e3ce;
+  content: "";
+}
+
+.learning-path-node {
+  z-index: 1;
+  display: grid;
+  width: 2.45rem;
+  height: 2.45rem;
+  place-items: center;
+  border: 2px solid #dfe5d6;
+  border-radius: 9999px;
+  background: #f2f4ec;
+  color: #72816e;
+  font-weight: 900;
+}
+
+.learning-path-step[data-state="active"] .learning-path-node {
+  border-color: var(--path-green-dark);
+  background: var(--path-green);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--path-green-dark);
+}
+
+.learning-path-step[data-state="complete"] .learning-path-node {
+  border-color: #b7e7a0;
+  background: #e8f8dc;
+  color: #368b0b;
+}
+
+.learning-path-step[data-state="locked"] {
+  color: #879084;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .path-cta {
+    transition: none;
+  }
 }
 
 /* Anti-copy protection class for paid summary cards */

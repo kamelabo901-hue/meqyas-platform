@@ -195,7 +195,7 @@ function ExamRunner() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-6 pb-20">
       {/* Top Sticky Exam Bar */}
-      <div className="sticky top-16 z-30 bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-sm mb-5 flex items-center justify-between gap-2">
+      <div className="sticky top-16 z-30 path-card p-3.5 sm:p-4 shadow-sm mb-5 flex items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
             <span className="font-black text-sm sm:text-base text-slate-900">
@@ -209,6 +209,19 @@ function ExamRunner() {
           <p className="text-xs text-slate-500 mt-0.5">
             تم حل {answeredCount} من {questions.length} سؤال
           </p>
+          <div
+            className="mt-2 h-2 w-40 max-w-full overflow-hidden rounded-full bg-slate-100 sm:w-56"
+            role="progressbar"
+            aria-label="تقدم الإجابة"
+            aria-valuemin={0}
+            aria-valuemax={questions.length}
+            aria-valuenow={answeredCount}
+          >
+            <div
+              className="h-full rounded-full bg-[#58cc02] transition-all"
+              style={{ width: `${(answeredCount / questions.length) * 100}%` }}
+            />
+          </div>
         </div>
 
         <div
@@ -237,7 +250,7 @@ function ExamRunner() {
               onClick={() => setCurrentIndex(idx)}
               className={`w-8 h-8 shrink-0 rounded-lg text-xs font-extrabold border transition ${
                 isCurrent
-                  ? "bg-blue-600 text-white border-blue-600 scale-105"
+                  ? "bg-[#58cc02] text-white border-[#46a302] scale-105 shadow-[0_2px_0_#46a302]"
                   : isAnswered
                   ? "bg-emerald-50 text-emerald-700 border-emerald-300"
                   : "bg-white text-slate-500 border-slate-200 hover:bg-slate-100"
@@ -294,14 +307,14 @@ function ExamRunner() {
                 }}
                 className={`w-full text-right p-4 rounded-2xl border-2 transition flex items-center gap-3 ${
                   selected
-                    ? "border-blue-600 bg-blue-50/80 text-blue-950 shadow-sm scale-[1.01]"
+                  ? "border-[#58cc02] bg-[#f3ffe4] text-[#263528] shadow-[0_3px_0_#d8edc8] scale-[1.01]"
                     : "border-slate-200 hover:border-slate-300 bg-white text-slate-800"
                 }`}
               >
                 <span
                   className={`w-8 h-8 rounded-xl font-black text-sm flex items-center justify-center shrink-0 ${
                     selected
-                      ? "bg-blue-600 text-white"
+                      ? "bg-[#58cc02] text-white"
                       : "bg-slate-100 text-slate-600"
                   }`}
                 >
@@ -331,7 +344,7 @@ function ExamRunner() {
               onClick={() =>
                 setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))
               }
-              className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-blue-700 text-white text-sm font-extrabold transition"
+              className="path-cta inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-sm font-extrabold"
             >
               <span>السؤال التالي</span>
               <ArrowLeft className="w-4 h-4" />
@@ -340,7 +353,7 @@ function ExamRunner() {
             <button
               type="button"
               onClick={handleRequestFinish}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-black shadow-lg shadow-emerald-600/20 transition"
+              className="path-cta inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm sm:text-base font-black"
             >
               <CheckCircle2 className="w-5 h-5" />
               <span>تسليم الامتحان وإظهار الترتيب</span>
@@ -423,7 +436,7 @@ function ExamRunner() {
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm sm:text-base shadow-lg shadow-blue-600/20 transition"
+                className="path-cta w-full py-3.5 rounded-xl font-black text-sm sm:text-base"
               >
                 إظهار درجتي وترتيبي على المحافظة الآن
               </button>

@@ -128,8 +128,8 @@ function RemedialContent() {
           </Link>
         )}
 
-        <span className="text-xs font-bold bg-blue-50 text-blue-700 px-3 py-1 rounded-full border border-blue-200">
-          خطة العلاج السريع • الخطوة ٤
+        <span className="text-xs font-extrabold bg-[#e8f8dc] text-[#368b0b] px-3 py-1 rounded-full border border-[#d6edc5]">
+          المرحلة ٢ من ٣ · علاج الدرس
         </span>
       </div>
 
@@ -297,9 +297,9 @@ function RemedialContent() {
       )}
 
       {/* Step 4C: Second Targeted Exam on this Weak Lesson */}
-      <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-blue-200 shadow-sm">
+      <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-[#d6edc5] border-b-[5px] shadow-sm">
         <div className="mb-5">
-          <span className="text-xs font-extrabold bg-blue-50 text-blue-700 px-3 py-1 rounded-full">
+          <span className="text-xs font-extrabold bg-[#e8f8dc] text-[#368b0b] px-3 py-1 rounded-full">
             ٣. الامتحان الثاني (تأكيد الفهم ورفع ترتيبك)
           </span>
           <h2 className="text-lg sm:text-xl font-black text-slate-900 mt-2">
@@ -327,7 +327,7 @@ function RemedialContent() {
                   let style =
                     "border-slate-200 bg-white hover:border-blue-400 text-slate-800";
                   if (!quizSubmitted && chosen) {
-                    style = "border-blue-600 bg-blue-50 text-blue-950";
+                    style = "border-[#58cc02] bg-[#f3ffe4] text-[#263528]";
                   } else if (quizSubmitted && isCorrect) {
                     style = "border-emerald-500 bg-emerald-50 text-emerald-950";
                   } else if (quizSubmitted && chosen && !isCorrect) {
@@ -370,7 +370,7 @@ function RemedialContent() {
             type="button"
             disabled={Object.keys(quizAnswers).length < questions.length}
             onClick={handleQuizSubmit}
-            className="mt-6 w-full py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-black text-sm sm:text-base shadow-lg shadow-blue-600/20 transition"
+            className="path-cta mt-6 w-full py-4 rounded-2xl font-black text-sm sm:text-base disabled:cursor-not-allowed"
           >
             {Object.keys(quizAnswers).length < questions.length
               ? `جاوب على كل الأسئلة (${Object.keys(quizAnswers).length}/${
@@ -379,62 +379,59 @@ function RemedialContent() {
               : "تصحيح امتحان الإنقاذ وتحديث ترتيبي"}
           </button>
         ) : (
-          /* Aha! Moment + Step 5 Paywall Bridge */
-          <div className="mt-6 rounded-3xl p-6 bg-gradient-to-br from-slate-900 to-indigo-950 text-white">
+          <div className="path-card mt-6 bg-[#f3ffe4] p-6">
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center">
+              <div className="w-11 h-11 rounded-2xl bg-white text-[#368b0b] flex items-center justify-center shadow-sm">
                 <Trophy className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg sm:text-xl font-black">
+                <h3 className="text-lg sm:text-xl font-black text-slate-900">
                   عاش يا بطل! جبت {quizScore} من {questions.length} في امتحان
                   الإنقاذ
                 </h3>
-                <p className="text-xs sm:text-sm text-emerald-300 font-bold">
+                <p className="text-xs sm:text-sm text-[#368b0b] font-bold">
                   مستواك في الدرس ده ارتفع لـ{" "}
                   {Math.round((quizScore / Math.max(1, questions.length)) * 100)}
-                  % وتم تحديث ترتيبك على المحافظة!
+                  %.
                 </p>
               </div>
             </div>
 
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-5">
-              شوفت في ١٠ دقايق بس مستواك نط إزاي؟{" "}
-              <strong className="text-amber-300">
-                لو اشتركت معانا في الباقة الكاملة لـ «مِقياس»
-              </strong>
-              ، هنعمل نفس النقلة دي في باقي الدروس اللي واقع فيها + نفتحلك
-              تلخيصات أفخاخ الامتحانات وامتحانات ذكية بلا حدود لحد ما تقفّل
-              المادة وتلحق أعلى كلية في تنسيقك!
+            <p className="text-sm leading-relaxed text-slate-700">
+              خلصت علاج الدرس. ارجع لمسارك علشان تعرف الخطوة اللي بعدها.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Link
-                href={`/summaries?subject=${lesson.subjectId}`}
-                className="inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm transition"
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>الخطوة ٥: افتح تلخيصات وتريكات المنهج</span>
-              </Link>
+            <Link
+              href={attemptId ? `/results/${attemptId}` : "/"}
+              className="path-cta mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-black"
+            >
+              كمل مسارك
+              <ArrowRight className="h-4 w-4" />
+            </Link>
 
-              {attemptId ? (
+            <details className="mt-4 rounded-xl border border-[#d6edc5] bg-white/70 px-4 py-3">
+              <summary className="cursor-pointer text-sm font-bold text-slate-600">
+                موارد إضافية للدرس
+              </summary>
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Link
-                  href={
-                    isPremium
-                      ? `/results/${attemptId}`
-                      : `/subscribe?attemptId=${attemptId}`
-                  }
-                  className="inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs sm:text-sm transition"
+                  href={`/summaries?subject=${lesson.subjectId}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
                 >
-                  <Crown className="w-4 h-4 text-amber-300" />
-                  <span>
-                    {isPremium
-                      ? "العودة لعلاج الدرس التالي"
-                      : "افتح باقي الدروس والامتحانات اللا نهائية"}
-                  </span>
+                  <BookOpen className="h-4 w-4" />
+                  ملخصات المادة
                 </Link>
-              ) : null}
-            </div>
+                {!isPremium && attemptId && (
+                  <Link
+                    href={`/subscribe?attemptId=${attemptId}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                  >
+                    <Crown className="h-4 w-4 text-amber-500" />
+                    فتح الخطة كاملة
+                  </Link>
+                )}
+              </div>
+            </details>
           </div>
         )}
       </div>
