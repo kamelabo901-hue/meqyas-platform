@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Compass, Crown, RotateCcw } from "lucide-react";
+import { Crown, RotateCcw } from "lucide-react";
 import {
   getCurrentStudent,
   getMyAttempts,
@@ -32,19 +32,25 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
       <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
         {isOnExam ? (
-          <div className="flex items-center gap-2" aria-label="مقياس">
-            <div className="w-8 h-8 rounded-xl bg-[#58cc02] text-white flex items-center justify-center shadow-[0_3px_0_#46a302]">
-              <Compass className="w-4 h-4" />
-            </div>
+          <div className="flex items-center gap-2.5" aria-label="مقياس">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand-mascot.jpg"
+              alt="مِقياس"
+              className="w-9 h-9 rounded-xl object-cover border-2 border-[#0b1628] shadow-sm"
+            />
             <span className="text-lg font-black tracking-tight text-slate-900">
               مِقياس
             </span>
           </div>
         ) : (
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#58cc02] text-white flex items-center justify-center shadow-[0_3px_0_#46a302]">
-              <Compass className="w-4 h-4" />
-            </div>
+          <Link href="/" className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand-mascot.jpg"
+              alt="مِقياس"
+              className="w-9 h-9 rounded-xl object-cover border-2 border-[#0b1628] shadow-sm"
+            />
             <span className="text-lg font-black tracking-tight text-slate-900">
               مِقياس
             </span>

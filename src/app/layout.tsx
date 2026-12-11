@@ -5,7 +5,32 @@ import Navbar from "@/components/Navbar";
 export const metadata: Metadata = {
   title: "مِقياس | منصة مش بتشرح.. بتقيس",
   description:
-    "اعرف مستواك الحقيقي وترتيبك في محافظتك في ١٥ دقيقة، واكتشف الـ ٣ دروس اللي بتخسر فيهم درجات في الثانوية العامة.",
+    "تايه ومش عارف تبدأ منين؟ ٢٠ سؤال في ١٥ دقيقة يكشفولك أضعف ٣ دروس عندك وترتيبك الحقيقي في محافظتك.",
+  icons: {
+    icon: "/brand-mascot.jpg",
+    apple: "/brand-mascot.jpg",
+  },
+  openGraph: {
+    title: "مِقياس | اعرف مستواك الحقيقي وترتيبك في محافظتك في ١٥ دقيقة",
+    description:
+      "منصة مش بتشرح.. بتقيس! امتحن ٢٠ سؤال مجاناً واكتشف أضعف ٣ دروس عندك في الفيزياء والكيمياء والعربي والإنجليزي.",
+    images: [
+      {
+        url: "/brand-mascot.jpg",
+        width: 1024,
+        height: 1024,
+        alt: "منصة مِقياس للثانوية العامة",
+      },
+    ],
+    type: "website",
+    locale: "ar_EG",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "مِقياس | منصة مش بتشرح.. بتقيس",
+    description: "٢٠ سؤال في ١٥ دقيقة يكشفولك أضعف ٣ دروس وترتيبك في محافظتك.",
+    images: ["/brand-mascot.jpg"],
+  },
 };
 
 export default function RootLayout({

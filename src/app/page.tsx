@@ -118,7 +118,31 @@ function HomeContent() {
   )?.name;
 
   return (
-    <div className="mx-auto max-w-xl px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
+    <div className="pb-12">
+      {/* Brand Hero matching Facebook Page Visual Identity */}
+      <div className="meqyas-blueprint text-white pt-5 pb-6 px-4 mb-5 border-b-4 border-blue-500/40">
+        <div className="mx-auto max-w-xl flex items-center gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand-mascot.jpg"
+            alt="شخصية منصة مِقياس"
+            className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-blue-400/60 shadow-xl shrink-0"
+          />
+          <div>
+            <span className="inline-block text-[11px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full mb-1.5">
+              مِقياس ٣ ثانوي • مش بتشرح، بتقيس
+            </span>
+            <h1 className="text-xl sm:text-2xl font-black leading-snug text-white">
+              تايه ومش عارف تبدأ منين؟
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 mt-0.5 leading-relaxed">
+              ٢٠ سؤال في ١٥ دقيقة نكشف بيهم أضعف ٣ دروس ونسوقك فيهم خطوة بخطوة.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-xl px-4 sm:px-6">
       {invited && (
         <div className="mb-5 rounded-xl border border-[#d6edc5] bg-[#f3ffe4] px-4 py-3 text-sm font-bold text-[#335f21]">
           صاحبك دعاك للتحدي. ابدأ الاختبار وشوف نتيجتك.
@@ -377,6 +401,7 @@ function HomeContent() {
           )}
         </>
       )}
+      </div>
     </div>
   );
 }
