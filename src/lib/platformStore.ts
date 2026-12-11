@@ -289,6 +289,94 @@ export function addCustomQuestions(newQuestions: Question[]): void {
   safeWrite(KEYS.CUSTOM_QUESTIONS, [...existing, ...newQuestions]);
 }
 
+export async function recoverAccountByPhone(phone: string): Promise<{
+  ok: boolean;
+  student?: StudentProfile;
+}> {
+  if (typeof window === "undefined") return { ok: false };
+  try {
+    const res = await fetch(
+      `/api/public/sync?recoverPhone=${encodeURIComponent(phone.trim())}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return { ok: false };
+    const data = (await res.json()) as {
+      student: StudentProfile | null;
+      attempts: ExamAttempt[];
+    };
+    if (!data.student) return { ok: false };
+
+    const stu: StudentProfile = {
+      ...data.student,
+      referralCode:
+        data.student.referralCode || generateReferralCode(data.student.id),
+    };
+    saveCurrentStudent(stu);
+
+    if (Array.isArray(data.attempts) && data.attempts.length > 0) {
+      const existing = safeRead<ExamAttempt[]>(KEYS.ATTEMPTS, []);
+      const seen = new Set(data.attempts.map((a) => a.id));
+      const merged = [
+        ...data.attempts,
+        ...existing.filter((a) => !seen.has(a.id)),
+      ];
+      safeWrite(KEYS.ATTEMPTS, merged);
+    }
+    await syncWithCloudServer();
+    return { ok: true, student: getCurrentStudent() || stu };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export function checkSubjectRetakeEligibility(subjectId: SubjectId): {
+  allowed: boolean;
+  reason?: "finish_first_station" | "upgrade_vip";
+  latestAttemptId?: string;
+} {
+  const stu = getCurrentStudent();
+  if (stu?.isPremium) return { allowed: true };
+
+  const mySubjectAttempts = getMyAttempts().filter(
+    (a) => a.subjectId === subjectId
+  );
+  if (mySubjectAttempts.length === 0) {
+    return { allowed: true };
+  }
+
+  const latest = mySubjectAttempts[0];
+  const finishedAnyStation = latest.lessonBreakdown.some((b) =>
+    Boolean(b.remedialCompleted)
+  );
+
+  // Free tier gets 1 initial diagnostic + 1 free progress retake AFTER completing Station 1!
+  if (mySubjectAttempts.length === 1) {
+    if (finishedAnyStation) {
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      reason: "finish_first_station",
+      latestAttemptId: latest.id,
+    };
+  }
+
+  return {
+    allowed: false,
+    reason: "upgrade_vip",
+    latestAttemptId: latest.id,
+  };
+}
+
+function shuffleQuestions(arr: Question[]): Question[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export type ExamScope = "part1" | "full";
 
 export function getDiagnosticQuestionsForSubject(
@@ -296,30 +384,57 @@ export function getDiagnosticQuestionsForSubject(
   scope: ExamScope = "full"
 ): Question[] {
   const lessons = getAllLessons(subjectId);
-  const allDiag = getAllQuestions(subjectId).filter(
-    (q) => q.phase === "diagnostic"
+  const myPrevSubjectAttempts = getMyAttempts().filter(
+    (a) => a.subjectId === subjectId
   );
+  const isRetake = myPrevSubjectAttempts.length > 0;
 
-  if (scope === "part1" || lessons.length <= 5) {
-    const firstFiveIds = new Set(lessons.slice(0, 5).map((l) => l.id));
-    return allDiag.filter((q) => firstFiveIds.has(q.lessonId)).slice(0, 20);
+  // Collect previously seen question IDs so retakes serve fresh questions!
+  const seenIds = new Set<string>();
+  for (const att of myPrevSubjectAttempts) {
+    for (const qid of att.questionIds || []) seenIds.add(qid);
+    for (const qid of Object.keys(att.answers || {})) seenIds.add(qid);
   }
+
+  // On first attempt use curated diagnostic questions; on retake draw from full subject pool prioritizing unseen!
+  const fullPool = getAllQuestions(subjectId);
+  const targetLessons =
+    scope === "part1" && lessons.length > 5 ? lessons.slice(0, 5) : lessons;
+  const perLesson = Math.max(1, Math.floor(20 / Math.max(1, targetLessons.length)));
 
   const picked: Question[] = [];
-  const perLesson = Math.max(1, Math.floor(20 / lessons.length));
-  for (const lesson of lessons) {
-    const lqs = allDiag.filter((q) => q.lessonId === lesson.id);
-    picked.push(...lqs.slice(0, perLesson));
+  for (const lesson of targetLessons) {
+    const lessonQuestions = fullPool.filter((q) => q.lessonId === lesson.id);
+    const unseen = shuffleQuestions(
+      lessonQuestions.filter((q) => !seenIds.has(q.id))
+    );
+    const seen = shuffleQuestions(
+      lessonQuestions.filter(
+        (q) => seenIds.has(q.id) && (isRetake || q.phase === "diagnostic")
+      )
+    );
+    const ordered = isRetake
+      ? [...unseen, ...seen]
+      : [
+          ...shuffleQuestions(
+            lessonQuestions.filter((q) => q.phase === "diagnostic")
+          ),
+          ...unseen,
+        ];
+    picked.push(...ordered.slice(0, perLesson));
   }
+
   if (picked.length < 20) {
     const pickedIds = new Set(picked.map((q) => q.id));
-    for (const q of allDiag) {
-      if (!pickedIds.has(q.id)) {
-        picked.push(q);
-        if (picked.length === 20) break;
-      }
+    const extras = shuffleQuestions(
+      fullPool.filter((q) => !pickedIds.has(q.id))
+    );
+    for (const q of extras) {
+      picked.push(q);
+      if (picked.length === 20) break;
     }
   }
+
   return picked.slice(0, 20);
 }
 

@@ -23,6 +23,7 @@ import {
 } from "@/lib/platformStore";
 import { ExamAttempt, StreamType, SubjectId } from "@/types/platform";
 import DailyTrapCard from "@/components/DailyTrapCard";
+import PhoneRecoveryWidget from "@/components/PhoneRecoveryWidget";
 
 function HomeContent() {
   const router = useRouter();
@@ -405,6 +406,9 @@ function HomeContent() {
 
       {/* Interactive 15-second Daily Exam Trap Hook */}
       <DailyTrapCard />
+
+      {/* Cross-Device VIP & Account Recovery by Phone */}
+      <PhoneRecoveryWidget />
       </div>
     </div>
   );

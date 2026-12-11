@@ -6,6 +6,7 @@ import {
   dbGetPublicConfig,
   dbGetStudentReferralStats,
   dbRecordReferralIfEligible,
+  dbRecoverStudentByPhone,
   dbSaveAttempt,
   dbUpsertStudent,
 } from "@/lib/serverDb";
@@ -17,6 +18,12 @@ import {
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
+  const recoverPhone = searchParams.get("recoverPhone") || "";
+  if (recoverPhone) {
+    const recovered = await dbRecoverStudentByPhone(recoverPhone);
+    return NextResponse.json(recovered);
+  }
+
   const studentId = searchParams.get("studentId") || "";
   const phone = searchParams.get("phone") || "";
   const referralCode = searchParams.get("referralCode") || "";

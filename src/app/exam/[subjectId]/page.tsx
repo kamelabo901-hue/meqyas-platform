@@ -8,7 +8,9 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Crown,
   Phone,
+  Play,
   Sparkles,
   User,
   X,
@@ -16,6 +18,7 @@ import {
 import { getSubjectMeta } from "@/data/curriculumIndex";
 import { evaluateDiagnosticExam } from "@/lib/diagnosticEngine";
 import {
+  checkSubjectRetakeEligibility,
   ExamScope,
   generateReferralCode,
   getAllLessons,
@@ -45,6 +48,11 @@ function ExamRunner() {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [secondsLeft, setSecondsLeft] = useState(15 * 60);
   const [showLeadGate, setShowLeadGate] = useState(false);
+  const [retakeGuard, setRetakeGuard] = useState<{
+    blocked: boolean;
+    reason?: "finish_first_station" | "upgrade_vip";
+    latestAttemptId?: string;
+  }>({ blocked: false });
 
   const [studentName, setStudentName] = useState("");
   const [studentPhone, setStudentPhone] = useState("");
@@ -54,6 +62,17 @@ function ExamRunner() {
   const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    const eligibility = checkSubjectRetakeEligibility(subjectId);
+    if (!eligibility.allowed) {
+      setRetakeGuard({
+        blocked: true,
+        reason: eligibility.reason,
+        latestAttemptId: eligibility.latestAttemptId,
+      });
+      return;
+    }
+    setRetakeGuard({ blocked: false });
+
     const qs = getDiagnosticQuestionsForSubject(subjectId, scope);
     setQuestions(qs);
     startTimeRef.current = Date.now();
@@ -182,6 +201,72 @@ function ExamRunner() {
     setGateError("");
     finalizeAndSaveAttempt(studentName, studentPhone);
   };
+
+  if (retakeGuard.blocked) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-12 text-center space-y-5">
+        <div className="bg-white rounded-3xl p-6 border-2 border-slate-200 shadow-sm space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+            {retakeGuard.reason === "finish_first_station" ? (
+              <Play className="w-7 h-7 fill-current" />
+            ) : (
+              <Crown className="w-7 h-7" />
+            )}
+          </div>
+
+          {retakeGuard.reason === "finish_first_station" ? (
+            <>
+              <h2 className="text-xl font-black text-slate-900">
+                قِسنا مستواك في {subjectMeta?.name} خلاص! 🎯
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-semibold">
+                عشان متعيدش نفس المستوى على الفاضي — ادخل قفّل{" "}
+                <strong>المحطة العلاجية الأولى مجاناً</strong> الأول، وأول ما
+                تخلصها هيتفتحلك <strong>امتحان قياس التطور بأسئلة جديدة</strong>{" "}
+                تشوف بيه فرق مستواك وترتيبك!
+              </p>
+              <Link
+                href={
+                  retakeGuard.latestAttemptId
+                    ? `/results/${retakeGuard.latestAttemptId}`
+                    : "/"
+                }
+                className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 text-white font-black text-sm flex items-center justify-center gap-2 transition"
+              >
+                <span>افتح مسار خطتي وابدأ المحطة ١</span>
+              </Link>
+            </>
+          ) : (
+            <>
+              <h2 className="text-xl font-black text-slate-900">
+                خلصت الامتحان المجاني وإعادة التطور في {subjectMeta?.name}! 🏆
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-semibold">
+                اشترك في الباقة الكاملة لـ «مِقياس» (٧٥ ج.م — أقل من تمن حصة درس
+                واحد!) عشان تفتح <strong>امتحانات قياس غير محدودة بأسئلة متغيرة</strong>{" "}
+                وكل محطات العلاج والمذكرات، أو امتحن مادة تانية مجاناً!
+              </p>
+              <div className="space-y-2.5">
+                <Link
+                  href="/subscribe"
+                  className="w-full py-4 rounded-2xl bg-amber-400 hover:bg-amber-300 border-b-4 border-amber-600 text-slate-950 font-black text-sm flex items-center justify-center gap-2 transition"
+                >
+                  <Crown className="w-4 h-4" />
+                  <span>اشترك VIP وافتح امتحانات بلا حدود</span>
+                </Link>
+                <Link
+                  href="/"
+                  className="block py-2.5 text-xs font-extrabold text-blue-600 hover:underline"
+                >
+                  أو اختار مادة تانية مجاناً
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (!currentQuestion) {
     return (

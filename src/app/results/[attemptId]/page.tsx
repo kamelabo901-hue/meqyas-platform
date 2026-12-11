@@ -107,14 +107,52 @@ export default function ResultsDiagnosisPage() {
   );
   const nextStationIdx = activeStationIdx >= 0 ? activeStationIdx : 0;
 
-  const allSubjectDiag = getAllQuestions(attempt.subjectId).filter(
-    (q) => q.phase === "diagnostic"
-  );
+  const allSubjectPool = getAllQuestions(attempt.subjectId);
   const subjectQuestions = attempt.questionIds
     ? attempt.questionIds
-        .map((id) => allSubjectDiag.find((q) => q.id === id))
+        .map((id) => allSubjectPool.find((q) => q.id === id))
         .filter((q): q is NonNullable<typeof q> => Boolean(q))
-    : allSubjectDiag.slice(0, 20);
+    : allSubjectPool.filter((q) => q.phase === "diagnostic").slice(0, 20);
+
+  // Build real dynamic Top-3 Governorate Podium merging actual cloud/local attempts!
+  const govTopThree = useMemo(() => {
+    const realGov = allAttempts.filter(
+      (a) =>
+        a.governorate === attempt.governorate &&
+        a.subjectId === attempt.subjectId
+    );
+    const bestByStudent = new Map<
+      string,
+      { name: string; score: number; total: number; isMe: boolean }
+    >();
+    for (const a of realGov) {
+      const key = (a.studentId || a.studentName).trim();
+      const isMe = a.id === attempt.id || (Boolean(attempt.studentId) && a.studentId === attempt.studentId);
+      const prev = bestByStudent.get(key);
+      if (!prev || a.score > prev.score) {
+        bestByStudent.set(key, {
+          name: a.studentName,
+          score: a.score,
+          total: a.total || 20,
+          isMe,
+        });
+      }
+    }
+    const entries = Array.from(bestByStudent.values());
+    const fallbackSeeds = [
+      { name: "يوسف م.", score: 19, total: 20, isMe: false },
+      { name: "مريم أ.", score: 18, total: 20, isMe: false },
+      { name: "عمر خ.", score: 18, total: 20, isMe: false },
+    ];
+    for (const seed of fallbackSeeds) {
+      if (entries.length >= 4) break;
+      if (!entries.some((e) => e.name === seed.name)) {
+        entries.push(seed);
+      }
+    }
+    entries.sort((a, b) => b.score - a.score);
+    return entries.slice(0, 3);
+  }, [allAttempts, attempt.governorate, attempt.id, attempt.studentId, attempt.subjectId]);
 
   const handleShareChallenge = async () => {
     const origin =
@@ -364,29 +402,36 @@ export default function ResultsDiagnosisPage() {
           </span>
         </div>
         <div className="space-y-1.5 text-xs">
-          {[
-            { pos: "🥇", name: "يوسف م.", score: 20 },
-            { pos: "🥈", name: "مريم أ.", score: 19 },
-            { pos: "🥉", name: "عمر خ.", score: 19 },
-          ].map((row, i) => (
-            <div
-              key={i}
-              className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50"
-            >
-              <span className="font-bold text-slate-700">
-                {row.pos} {row.name}
+          {govTopThree.map((row, i) => {
+            const medals = ["🥇", "🥈", "🥉"];
+            return (
+              <div
+                key={i}
+                className={`flex items-center justify-between px-3 py-2 rounded-xl ${
+                  row.isMe
+                    ? "bg-amber-50 border border-amber-300 font-black"
+                    : "bg-slate-50"
+                }`}
+              >
+                <span className="font-bold text-slate-800">
+                  {medals[i]} {row.name} {row.isMe ? "(أنت! 🎉)" : ""}
+                </span>
+                <span className="font-black text-slate-900">
+                  {row.score}/{row.total}
+                </span>
+              </div>
+            );
+          })}
+          {!govTopThree.some((r) => r.isMe) && (
+            <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-blue-50 border border-blue-200">
+              <span className="font-black text-blue-900">
+                🎯 #{ranking.rank} {attempt.studentName} (أنت)
               </span>
-              <span className="font-black text-slate-900">{row.score}/20</span>
+              <span className="font-black text-blue-700">
+                {attempt.score}/{attempt.total}
+              </span>
             </div>
-          ))}
-          <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-blue-50 border border-blue-200">
-            <span className="font-black text-blue-900">
-              🎯 #{ranking.rank} {attempt.studentName} (أنت)
-            </span>
-            <span className="font-black text-blue-700">
-              {attempt.score}/{attempt.total}
-            </span>
-          </div>
+          )}
         </div>
       </div>
 

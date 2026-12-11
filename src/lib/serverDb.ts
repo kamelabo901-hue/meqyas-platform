@@ -427,6 +427,114 @@ export async function dbGetStudentReferralStats(
   };
 }
 
+export async function dbRecoverStudentByPhone(phone: string): Promise<{
+  student: StudentProfile | null;
+  attempts: ExamAttempt[];
+}> {
+  const clean = phone.trim();
+  if (!clean) return { student: null, attempts: [] };
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: stuRow } = await sb
+      .from("students")
+      .select("*")
+      .eq("phone", clean)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const { data: payRows } = await sb
+      .from("payment_requests")
+      .select("*")
+      .eq("phone", clean)
+      .eq("status", "approved")
+      .limit(1);
+
+    const approvedPay = payRows?.[0];
+    if (!stuRow && !approvedPay) {
+      return { student: null, attempts: [] };
+    }
+
+    const student: StudentProfile = stuRow
+      ? {
+          id: stuRow.id,
+          name: stuRow.name,
+          email: stuRow.email || "",
+          phone: stuRow.phone,
+          governorate: stuRow.governorate,
+          stream: stuRow.stream || "science_bio",
+          isPremium: Boolean(stuRow.is_premium || approvedPay),
+          referralCode: stuRow.referral_code || undefined,
+          referredBy: stuRow.referred_by || undefined,
+          successfulReferrals: stuRow.successful_referrals || 0,
+          vipExpiresAt: stuRow.vip_expires_at || undefined,
+          createdAt: stuRow.created_at,
+        }
+      : {
+          id: approvedPay.student_id,
+          name: approvedPay.student_name,
+          email: "",
+          phone: approvedPay.phone,
+          governorate: approvedPay.governorate,
+          stream: "science_bio",
+          isPremium: true,
+          createdAt: approvedPay.created_at,
+        };
+
+    const { data: attRows } = await sb
+      .from("exam_attempts")
+      .select("*")
+      .eq("student_id", student.id)
+      .order("created_at", { ascending: false })
+      .limit(30);
+
+    const attempts: ExamAttempt[] = (attRows || []).map((row) => ({
+      id: row.id,
+      studentId: row.student_id || undefined,
+      studentName: row.student_name,
+      governorate: row.governorate,
+      stream: row.stream,
+      subjectId: row.subject_id,
+      score: row.score,
+      total: row.total,
+      timeTakenSeconds: row.time_taken_seconds,
+      questionIds: row.question_ids || [],
+      answers: row.answers || {},
+      weakestThreeLessonIds: row.weakest_three_lesson_ids || [],
+      lessonBreakdown: row.lesson_breakdown || [],
+      createdAt: row.created_at,
+    }));
+
+    return { student, attempts };
+  }
+
+  const local = readLocalDb();
+  const stu = local.students.find((s) => s.phone === clean);
+  const approvedPay = local.payments.find(
+    (p) => p.phone === clean && p.status === "approved"
+  );
+  if (!stu && !approvedPay) {
+    return { student: null, attempts: [] };
+  }
+
+  const student: StudentProfile = stu
+    ? { ...stu, isPremium: Boolean(stu.isPremium || approvedPay) }
+    : {
+        id: approvedPay!.studentId,
+        name: approvedPay!.studentName,
+        email: "",
+        phone: approvedPay!.phone,
+        governorate: approvedPay!.governorate,
+        stream: "science_bio",
+        isPremium: true,
+        createdAt: approvedPay!.createdAt,
+      };
+
+  const attempts = local.attempts.filter((a) => a.studentId === student.id);
+  return { student, attempts };
+}
+
 export async function dbCheckStudentVip(
   studentId: string,
   phone: string

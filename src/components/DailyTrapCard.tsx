@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle2, Flame, Sparkles, XCircle, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, Flame, RefreshCw, Sparkles, XCircle, Zap } from "lucide-react";
 import {
   awardXp,
   playCorrectSound,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/gamification";
 
 interface TrapItem {
+  id: string;
   subject: string;
   missRate: string;
   question: string;
@@ -19,18 +20,20 @@ interface TrapItem {
 
 const DAILY_TRAPS: TrapItem[] = [
   {
-    subject: "فيزياء ٣ ثانوي",
-    missRate: "٧٢٪ من الطلاب بيغلطوا فيه",
+    id: "phys-trap",
+    subject: "فيزياء",
+    missRate: "٧٢٪ بيغلطوا فيه",
     question:
       "عند زيادة طول سلك نحاسي للضعف عند ثبوت درجة الحرارة، فإن مقاومته النوعية...",
     options: ["تزداد للضعف", "تقل للنصف", "لا تتغير أبداً", "تزداد لـ ٤ أمثال"],
     correctIndex: 2,
     explanation:
-      "فخ مشهور! المقاومة النوعية خاصية مميزة للمادة لا تتغير أبداً بالطول أو المساحة، تتغير فقط بنوع المادة أو درجة الحرارة.",
+      "المقاومة النوعية خاصية مميزة للمادة لا تتغير أبداً بالطول أو المساحة، تتغير فقط بنوع المادة أو درجة الحرارة.",
   },
   {
-    subject: "كيمياء ٣ ثانوي",
-    missRate: "٦٨٪ من الطلاب بيغلطوا فيه",
+    id: "chem-trap",
+    subject: "كيمياء",
+    missRate: "٦٨٪ بيغلطوا فيه",
     question:
       "عند استخدام عامل حفاز في تفاعل كيميائي، فإن قيمة التغير في المحتوى الحراري (ΔH)...",
     options: ["تقل", "تزداد", "لا تتغير", "تصبح صفراً"],
@@ -39,23 +42,25 @@ const DAILY_TRAPS: TrapItem[] = [
       "الحفاز يقلل طاقة التنشيط فقط ولا يغيّر ΔH أبداً لأن طاقة المتفاعلات والنواتج ثابتتان!",
   },
   {
-    subject: "نحو ٣ ثانوي",
-    missRate: "٧٥٪ من الطلاب بيغلطوا فيه",
+    id: "arab-trap",
+    subject: "عربي",
+    missRate: "٧٥٪ بيغلطوا فيه",
     question:
       "«لا تُهملْ دروسَك تفشلُ» — ما الإعراب الصحيح للفعل المضارع (تفشلُ)؟",
     options: [
       "مجزوم في جواب الطلب",
-      "مرفوع بالضمة (لأنه أمر غير محبوب بعد النهي)",
+      "مرفوع بالضمة (أمر غير محبوب)",
       "منصوب بالفتحة",
       "مبني على السكون",
     ],
     correctIndex: 1,
     explanation:
-      "شرط جزم المضارع في جواب الطلب بعد النهي أن يكون أمراً محبوباً! الفشل أمر غير محبوب فيُرفع المضارع!",
+      "شرط جزم المضارع في جواب الطلب بعد النهي أن يكون أمراً محبوباً! الفشل غير محبوب فيُرفع المضارع!",
   },
   {
-    subject: "إنجليزي ٣ ثانوي",
-    missRate: "٧٠٪ من الطلاب بيغلطوا فيه",
+    id: "eng-trap",
+    subject: "إنجليزي",
+    missRate: "٧٠٪ بيغلطوا فيه",
     question:
       "This is the house ______ my grandfather built in 1980.",
     options: ["where", "which", "whose", "whom"],
@@ -65,25 +70,69 @@ const DAILY_TRAPS: TrapItem[] = [
   },
 ];
 
-export default function DailyTrapCard() {
-  // Deterministic daily rotation
-  const dayIndex = new Date().getDate() % DAILY_TRAPS.length;
-  const trap = DAILY_TRAPS[dayIndex];
+const SOLVED_TRAPS_KEY = "meqyas_solved_traps_v1";
 
+function todayPrefix(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+export default function DailyTrapCard() {
+  const [trapIdx, setTrapIdx] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
-  const [earnedXp, setEarnedXp] = useState(false);
+  const [xpGrantedNow, setXpGrantedNow] = useState<number>(0);
+
+  useEffect(() => {
+    setTrapIdx(new Date().getDate() % DAILY_TRAPS.length);
+  }, []);
+
+  const trap = DAILY_TRAPS[trapIdx];
 
   const handlePick = (idx: number) => {
     if (chosen !== null) return;
     setChosen(idx);
+
+    const claimToken = `${todayPrefix()}:${trap.id}`;
+    let alreadyClaimed = false;
+    try {
+      const raw = window.localStorage.getItem(SOLVED_TRAPS_KEY);
+      const list: string[] = raw ? JSON.parse(raw) : [];
+      if (list.includes(claimToken)) {
+        alreadyClaimed = true;
+      } else {
+        list.push(claimToken);
+        window.localStorage.setItem(
+          SOLVED_TRAPS_KEY,
+          JSON.stringify(list.slice(-30))
+        );
+      }
+    } catch {
+      // ignore
+    }
+
     if (idx === trap.correctIndex) {
       playCorrectSound();
-      awardXp(20);
-      setEarnedXp(true);
+      if (!alreadyClaimed) {
+        awardXp(20);
+        setXpGrantedNow(20);
+      } else {
+        setXpGrantedNow(0);
+      }
     } else {
       playWrongSound();
-      awardXp(5);
+      if (!alreadyClaimed) {
+        awardXp(5);
+        setXpGrantedNow(5);
+      } else {
+        setXpGrantedNow(0);
+      }
     }
+  };
+
+  const handleNextTrap = () => {
+    setTrapIdx((prev) => (prev + 1) % DAILY_TRAPS.length);
+    setChosen(null);
+    setXpGrantedNow(0);
   };
 
   return (
@@ -146,19 +195,25 @@ export default function DailyTrapCard() {
           }`}
         >
           <p className="font-black mb-1 flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-amber-500" />
+            <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
             <span>
               {chosen === trap.correctIndex
-                ? `عاش! صِدْت الفخ وكسبت +20 XP ⚡ — دلوقتي قِس مستواك الكامل فوق!`
-                : `وقعت في الفخ (+5 XP محاولة)! ده بالظبط اللي بنكتشفهولك في امتحان الـ ١٥ دقيقة فوق!`}
+                ? `عاش! صِدْت الفخ${
+                    xpGrantedNow > 0 ? ` وكسبت +${xpGrantedNow} XP ⚡` : ""
+                  }`
+                : `وقعت في الفخ! ده بالظبط اللي بنكتشفهولك في امتحان الـ ١٥ دقيقة فوق!`}
             </span>
           </p>
           <p className="opacity-90">💡 {trap.explanation}</p>
-          {earnedXp && (
-            <p className="text-[11px] text-emerald-700 mt-1">
-              ✓ اتضافت النقاط لرصيدك فوق!
-            </p>
-          )}
+
+          <button
+            type="button"
+            onClick={handleNextTrap}
+            className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-black text-indigo-700 hover:underline"
+          >
+            <RefreshCw className="w-3 h-3" />
+            <span>جرّب فخ مادة تانية</span>
+          </button>
         </div>
       )}
     </section>
