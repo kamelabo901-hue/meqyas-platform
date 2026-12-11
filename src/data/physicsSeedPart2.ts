@@ -407,6 +407,7 @@ export const PHYSICS_QUESTIONS_PART2: Question[] = [
     lessonId: "phys-l9",
     phase: "diagnostic",
     difficulty: "medium",
+    diagram: "rlc_series_circuit",
     text: "دائرة تيار متردد RLC تحتوي على مقاومة 6Ω ومفاعلة حثية 12Ω ومفاعلة سعوية 4Ω على التوالي، تكون المعاوقة الكلية Z للدائرة...",
     options: ["22 Ω", "10 Ω", "14 Ω", "8 Ω"],
     correctIndex: 1,

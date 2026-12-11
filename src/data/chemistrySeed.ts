@@ -295,6 +295,7 @@ export const CHEMISTRY_QUESTIONS: Question[] = [
     lessonId: "chem-l2",
     phase: "diagnostic",
     difficulty: "trap",
+    diagram: "catalyst_energy_graph",
     text: "عند استخدام عامل حفاز من عناصر السلسلة الانتقالية الأولى في تفاعل كيميائي، فإن قيمة التغير في المحتوى الحراري (ΔH)...",
     options: ["تقل", "تزداد", "لا تتغير", "تصبح صفراً"],
     correctIndex: 2,

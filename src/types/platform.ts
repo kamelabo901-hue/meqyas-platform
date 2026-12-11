@@ -36,6 +36,18 @@ export interface Lesson {
   summaryCards: SummaryCard[];
 }
 
+export type QuestionDiagramType =
+  | "parallel_resistors_3_6"
+  | "three_parallel_12"
+  | "short_circuit_wire"
+  | "closed_circuit_rheostat"
+  | "kirchhoff_junction"
+  | "kirchhoff_branch_ab"
+  | "two_wires_neutral"
+  | "rlc_series_circuit"
+  | "catalyst_energy_graph"
+  | "wire_stretch_compare";
+
 export interface Question {
   id: string;
   subjectId: SubjectId;
@@ -43,6 +55,7 @@ export interface Question {
   phase: "diagnostic" | "remedial";
   difficulty: "easy" | "medium" | "trap";
   text: string;
+  diagram?: QuestionDiagramType;
   options: string[];
   correctIndex: number;
   explanation: string;

@@ -22,6 +22,7 @@ import {
   getStudentRewardEntitlements,
 } from "@/lib/platformStore";
 import { Lesson, Question, SubjectId } from "@/types/platform";
+import QuestionDiagram from "@/components/QuestionDiagram";
 
 const PRACTICE_COUNT_KEY = "meqyas_free_practice_rounds_v1";
 
@@ -303,6 +304,7 @@ export default function UnlimitedPracticePage() {
               <p className="font-extrabold text-sm sm:text-base text-slate-900 mb-3">
                 {idx + 1}. {q.text}
               </p>
+              <QuestionDiagram type={q.diagram} />
 
               <div className="space-y-2">
                 {q.options.map((opt, optIdx) => {

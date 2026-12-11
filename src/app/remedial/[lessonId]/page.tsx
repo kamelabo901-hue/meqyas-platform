@@ -23,6 +23,7 @@ import {
   saveExamAttempt,
 } from "@/lib/platformStore";
 import { Lesson, Question } from "@/types/platform";
+import QuestionDiagram from "@/components/QuestionDiagram";
 
 function formatSeconds(sec: number) {
   const m = Math.floor(sec / 60);
@@ -316,6 +317,7 @@ function RemedialContent() {
               <p className="font-extrabold text-sm sm:text-base text-slate-900 mb-3">
                 {qIdx + 1}. {q.text}
               </p>
+              <QuestionDiagram type={q.diagram} />
 
               <div className="space-y-2">
                 {q.options.map((opt, optIdx) => {

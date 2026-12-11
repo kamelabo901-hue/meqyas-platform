@@ -26,6 +26,7 @@ import {
   saveExamAttempt,
 } from "@/lib/platformStore";
 import { ExamAttempt, Question, StreamType, SubjectId } from "@/types/platform";
+import QuestionDiagram from "@/components/QuestionDiagram";
 
 function ExamRunner() {
   const params = useParams<{ subjectId: string }>();
@@ -261,11 +262,13 @@ function ExamRunner() {
           )}
         </div>
 
-        <h2 className="text-base sm:text-xl font-extrabold text-slate-900 leading-relaxed mb-6">
+        <h2 className="text-base sm:text-xl font-extrabold text-slate-900 leading-relaxed mb-4">
           {currentQuestion.text}
         </h2>
 
-        <div className="space-y-3">
+        <QuestionDiagram type={currentQuestion.diagram} />
+
+        <div className="space-y-3 mt-4">
           {currentQuestion.options.map((opt, optIdx) => {
             const selected = answers[currentQuestion.id] === optIdx;
             const letters = ["أ", "ب", "ج", "د"];
