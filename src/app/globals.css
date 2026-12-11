@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: #f8fafc;
+  color: #0f172a;
+  user-select: auto;
+}
+
+/* Anti-copy protection class for paid summary cards */
+.no-copy-summary {
+  -webkit-user-select: none;
+  user-select: none;
+}

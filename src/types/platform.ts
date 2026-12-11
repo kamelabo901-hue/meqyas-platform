@@ -1,0 +1,115 @@
+export type StreamType = "science_bio" | "science_math";
+
+export type SubjectId = "physics" | "chemistry" | "arabic" | "math" | "biology";
+
+export interface SummaryCard {
+  id: string;
+  title: string;
+  rule: string;
+  examTrap: string;
+  quickKey: string;
+}
+
+export interface ArabicLabExercise {
+  sentence: string;
+  targetWord: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  hint: string;
+}
+
+export interface Lesson {
+  id: string;
+  subjectId: SubjectId;
+  chapterTitle: string;
+  title: string;
+  shortDesc: string;
+  teacherName: string;
+  videoTitle: string;
+  youtubeId: string;
+  startSeconds: number;
+  endSeconds: number;
+  phetUrl?: string;
+  phetTip?: string;
+  arabicLab?: ArabicLabExercise;
+  summaryCards: SummaryCard[];
+}
+
+export interface Question {
+  id: string;
+  subjectId: SubjectId;
+  lessonId: string;
+  phase: "diagnostic" | "remedial";
+  difficulty: "easy" | "medium" | "trap";
+  text: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface SubjectMeta {
+  id: SubjectId;
+  name: string;
+  tagline: string;
+  streams: StreamType[];
+  available: boolean;
+  chapterBadge: string;
+  durationMinutes: number;
+  questionCount: number;
+  accentColor: string;
+}
+
+export interface LessonDiagnosis {
+  lessonId: string;
+  lessonTitle: string;
+  chapterTitle: string;
+  correct: number;
+  total: number;
+  percentage: number;
+  remedialCompleted?: boolean;
+  remedialScore?: number;
+  remedialTotal?: number;
+}
+
+export interface StudentProfile {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  governorate: string;
+  stream: StreamType;
+  isPremium: boolean;
+  createdAt: string;
+}
+
+export interface ExamAttempt {
+  id: string;
+  studentId?: string;
+  studentName: string;
+  governorate: string;
+  stream: StreamType;
+  subjectId: SubjectId;
+  score: number;
+  total: number;
+  timeTakenSeconds: number;
+  questionIds?: string[];
+  answers: Record<string, number>;
+  lessonBreakdown: LessonDiagnosis[];
+  weakestThreeLessonIds: string[];
+  createdAt: string;
+}
+
+export interface PaymentRequest {
+  id: string;
+  studentId: string;
+  studentName: string;
+  phone: string;
+  governorate: string;
+  method: "vodafone_cash" | "instapay";
+  senderReference: string;
+  planName: string;
+  amountEgp: number;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+}

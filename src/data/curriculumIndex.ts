@@ -1,0 +1,39 @@
+import { Lesson, Question, SubjectId } from "@/types/platform";
+import { SUBJECTS_META } from "./subjectsMeta";
+import { PHYSICS_LESSONS, PHYSICS_QUESTIONS } from "./physicsSeed";
+import {
+  PHYSICS_LESSONS_PART2,
+  PHYSICS_QUESTIONS_PART2,
+} from "./physicsSeedPart2";
+import { CHEMISTRY_LESSONS, CHEMISTRY_QUESTIONS } from "./chemistrySeed";
+import {
+  CHEMISTRY_LESSONS_PART2,
+  CHEMISTRY_QUESTIONS_PART2,
+} from "./chemistrySeedPart2";
+import { ARABIC_LESSONS, ARABIC_QUESTIONS } from "./arabicSeed";
+import {
+  ARABIC_LESSONS_PART2,
+  ARABIC_QUESTIONS_PART2,
+} from "./arabicSeedPart2";
+
+export const BASE_LESSONS: Lesson[] = [
+  ...PHYSICS_LESSONS,
+  ...PHYSICS_LESSONS_PART2,
+  ...CHEMISTRY_LESSONS,
+  ...CHEMISTRY_LESSONS_PART2,
+  ...ARABIC_LESSONS,
+  ...ARABIC_LESSONS_PART2,
+];
+
+export const BASE_QUESTIONS: Question[] = [
+  ...PHYSICS_QUESTIONS,
+  ...PHYSICS_QUESTIONS_PART2,
+  ...CHEMISTRY_QUESTIONS,
+  ...CHEMISTRY_QUESTIONS_PART2,
+  ...ARABIC_QUESTIONS,
+  ...ARABIC_QUESTIONS_PART2,
+];
+
+export function getSubjectMeta(subjectId: SubjectId) {
+  return SUBJECTS_META.find((s) => s.id === subjectId);
+}
