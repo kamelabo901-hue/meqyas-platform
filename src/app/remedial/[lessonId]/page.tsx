@@ -44,6 +44,8 @@ function RemedialContent() {
 
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [workedExample, setWorkedExample] = useState<Question | null>(null);
+  const [showShortVideo, setShowShortVideo] = useState(false);
   const [isPremium, setIsPremium] = useState(false);
 
   // Duolingo Step-by-Step Station State
@@ -58,7 +60,16 @@ function RemedialContent() {
   useEffect(() => {
     const found = getAllLessons().find((l) => l.id === lessonId) || null;
     setLesson(found);
-    setQuestions(getRemedialQuestionsForLesson(lessonId).slice(0, 5));
+    const allRemedial = getRemedialQuestionsForLesson(lessonId);
+    // Use 1 question as an instant step-by-step Worked Example before the quiz, and the rest for the quiz!
+    if (allRemedial.length >= 4) {
+      setWorkedExample(allRemedial[0]);
+      setQuestions(allRemedial.slice(1, 6));
+    } else {
+      setWorkedExample(allRemedial[0] || null);
+      setQuestions(allRemedial.slice(0, 5));
+    }
+    setShowShortVideo(false);
     setIsPremium(getCurrentStudent()?.isPremium ?? false);
   }, [lessonId]);
 
@@ -136,9 +147,18 @@ function RemedialContent() {
     setStep("done");
   };
 
-  const embedYoutubeUrl = `https://www.youtube.com/embed/${lesson.youtubeId}?start=${lesson.startSeconds}&end=${lesson.endSeconds}&rel=0`;
+  // Strictly cap every rescue video clip to 4 minutes (240s) so students never face boring 4-hour lectures!
+  const cappedEndSeconds = Math.min(
+    lesson.endSeconds,
+    lesson.startSeconds + 240
+  );
+  const clipMinutes = Math.max(
+    1,
+    Math.round((cappedEndSeconds - lesson.startSeconds) / 60)
+  );
+  const embedYoutubeUrl = `https://www.youtube.com/embed/${lesson.youtubeId}?start=${lesson.startSeconds}&end=${cappedEndSeconds}&rel=0`;
   const directYoutubeUrl = `https://www.youtube.com/watch?v=${lesson.youtubeId}&t=${lesson.startSeconds}s`;
-  const firstCard = lesson.summaryCards[0];
+  const summaryCards = lesson.summaryCards;
 
   return (
     <div className="max-w-lg mx-auto px-4 pt-5 pb-20 min-h-[calc(100vh-3.5rem)] flex flex-col">
@@ -170,69 +190,131 @@ function RemedialContent() {
         </span>
       </div>
 
-      {/* STEP 1: Focused Teacher Video Clip + 10-Second Summary */}
+      {/* STEP 1: Rich Bite-Sized Micro-Lesson (2-Min Cards + Worked Example + Optional 4-Min Video) */}
       {step === "video" && (
         <div className="flex-1 flex flex-col justify-between space-y-5">
           <div className="space-y-4">
             <div>
-              <span className="inline-flex items-center gap-1 text-[11px] font-black bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full">
-                <Play className="w-3 h-3 fill-current" />
-                خطوة ١: افهم الفكرة في دقائق
+              <span className="inline-flex items-center gap-1 text-[11px] font-black bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
+                <Sparkles className="w-3 h-3" />
+                خطوة ١: افهم الدرس في دقيقتين (بدون رغي)
               </span>
               <h1 className="text-xl font-black text-slate-900 mt-1.5">
                 {lesson.title}
               </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {lesson.teacherName} • من {formatSeconds(lesson.startSeconds)}{" "}
-                إلى {formatSeconds(lesson.endSeconds)}
-              </p>
+              <p className="text-xs text-slate-500 mt-0.5">{lesson.shortDesc}</p>
             </div>
 
-            <div className="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 shadow-sm">
-              <iframe
-                src={embedYoutubeUrl}
-                title={lesson.videoTitle}
-                className="w-full h-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-
-            <div className="text-left">
-              <a
-                href={directYoutubeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline"
-              >
-                <span>فتح الفيديو في يوتيوب</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-
-            {/* Crisp Trick Card right under video */}
-            {firstCard && (
-              <div className="space-y-2.5">
-                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
-                  <p className="text-xs font-black text-amber-900 flex items-center gap-1.5 mb-1">
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>مفتاح الحل في ١٠ ثواني:</span>
+            {/* Rich Study Cards (Core Rule + Exam Trap + 10-Second Key) */}
+            {summaryCards.map((card) => (
+              <div key={card.id} className="space-y-2.5">
+                <div className="p-4 rounded-2xl bg-blue-50/80 border-2 border-blue-200">
+                  <p className="text-xs font-black text-blue-900 mb-1.5">
+                    📘 القاعدة بالخلاصة ({card.title}):
                   </p>
-                  <p className="text-xs font-bold text-slate-800 leading-relaxed">
-                    {firstCard.quickKey}
+                  <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
+                    {card.rule}
                   </p>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
+
+                <div className="p-4 rounded-2xl bg-rose-50/80 border-2 border-rose-200">
                   <p className="text-xs font-black text-rose-800 flex items-center gap-1.5 mb-1">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>فخ الامتحان المتكرر:</span>
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>أشهر فخ في امتحان الوزارة:</span>
                   </p>
-                  <p className="text-xs font-bold text-slate-800 leading-relaxed">
-                    {firstCard.examTrap}
+                  <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
+                    {card.examTrap}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200">
+                  <p className="text-xs font-black text-amber-900 flex items-center gap-1.5 mb-1">
+                    <KeyRound className="w-4 h-4 shrink-0" />
+                    <span>الزتونة (مفتاح الحل في ١٠ ثواني):</span>
+                  </p>
+                  <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
+                    {card.quickKey}
+                  </p>
+                </div>
+              </div>
+            ))}
+
+            {/* Step-by-Step Worked Example right before testing */}
+            {workedExample && (
+              <div className="p-4 rounded-2xl bg-white border-2 border-slate-200 shadow-sm space-y-2.5">
+                <span className="inline-block text-[11px] font-black bg-slate-900 text-white px-2.5 py-0.5 rounded-full">
+                  ✍️ مثال محلول خطوة بخطوة
+                </span>
+                <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-relaxed">
+                  {workedExample.text}
+                </p>
+                <QuestionDiagram type={workedExample.diagram} />
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+                  <p className="font-black text-emerald-800">
+                    ✓ الإجابة الصحيحة: {workedExample.options[workedExample.correctIndex]}
+                  </p>
+                  <p className="font-bold text-slate-700 leading-relaxed">
+                    💡 طريقة الحل: {workedExample.explanation}
                   </p>
                 </div>
               </div>
             )}
+
+            {/* Collapsible 4-Minute Rescue Video Clip (No 4-hour intimidation!) */}
+            <div className="rounded-2xl border-2 border-slate-200 bg-white overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowShortVideo((v) => !v)}
+                className="w-full p-3.5 flex items-center justify-between gap-2 text-right hover:bg-slate-50 transition"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <Play className="w-4 h-4 fill-current" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-black text-slate-900">
+                      {showShortVideo
+                        ? "إخفاء مقطع الفيديو"
+                        : `لسه محتاج فيديو؟ شغّل مقطع إنقاذ (${clipMinutes} دقايق فقط)`}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {lesson.teacherName} • مقصوص بالظبط من{" "}
+                      {formatSeconds(lesson.startSeconds)} إلى{" "}
+                      {formatSeconds(cappedEndSeconds)}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[11px] font-black bg-rose-50 text-rose-700 px-2.5 py-1 rounded-full shrink-0">
+                  {clipMinutes} د
+                </span>
+              </button>
+
+              {showShortVideo && (
+                <div className="p-3 pt-0 space-y-2">
+                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-900">
+                    <iframe
+                      src={embedYoutubeUrl}
+                      title={lesson.videoTitle}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <span>المقطع هيقف تلقائياً بعد {clipMinutes} دقايق عشان متضيعش وقتك.</span>
+                    <a
+                      href={directYoutubeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-bold text-blue-600 hover:underline"
+                    >
+                      <span>يوتيوب</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           <button
@@ -240,7 +322,7 @@ function RemedialContent() {
             onClick={() => setStep("lab")}
             className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base flex items-center justify-center gap-2 transition"
           >
-            <span>فهمت، يلا أجرب بإيدي</span>
+            <span>فهمت الخلاصة، يلا أجرب بإيدي</span>
             <ArrowLeft className="w-5 h-5" />
           </button>
         </div>

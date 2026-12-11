@@ -51,7 +51,7 @@ function SummariesView() {
     setIsPremium(ent.isPremium);
     // Allow first 2 lessons per subject as rich free preview (Video + PhET + Notes!)
     setUnlockedCount(Math.max(2, ent.unlockedSummariesPerSubject));
-    setOpenVideoLessonId(ls[0]?.id ?? null);
+    setOpenVideoLessonId(null);
   }, [subjectId]);
 
   const activeSubjects = SUBJECTS_META.filter((s) => s.available);
@@ -186,11 +186,11 @@ function SummariesView() {
                     </Link>
                   </div>
 
-                  {/* Embedded Official YouTube Video */}
+                  {/* Embedded Official Short 4-Min Rescue Clip */}
                   {isVideoOpen && (
                     <div className="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-200">
                       <iframe
-                        src={`https://www.youtube.com/embed/${lesson.youtubeId}?start=${lesson.startSeconds}&end=${lesson.endSeconds}&rel=0`}
+                        src={`https://www.youtube.com/embed/${lesson.youtubeId}?start=${lesson.startSeconds}&end=${Math.min(lesson.endSeconds, lesson.startSeconds + 240)}&rel=0`}
                         title={lesson.videoTitle}
                         className="w-full h-full"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
