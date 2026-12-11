@@ -27,6 +27,7 @@ import {
 } from "@/lib/platformStore";
 import { ExamAttempt, Question, StreamType, SubjectId } from "@/types/platform";
 import QuestionDiagram from "@/components/QuestionDiagram";
+import { awardXp, playCelebrationSound } from "@/lib/gamification";
 
 function ExamRunner() {
   const params = useParams<{ subjectId: string }>();
@@ -121,6 +122,8 @@ function ExamRunner() {
       };
 
       saveExamAttempt(attempt);
+      awardXp(100 + evaluation.score * 5);
+      playCelebrationSound();
       router.push(`/results/${attemptId}`);
     },
     [answers, governorate, questions, router, stream, subjectId]

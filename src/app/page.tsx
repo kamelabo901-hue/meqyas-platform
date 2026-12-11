@@ -22,6 +22,7 @@ import {
   getStudentRewardEntitlements,
 } from "@/lib/platformStore";
 import { ExamAttempt, StreamType, SubjectId } from "@/types/platform";
+import DailyTrapCard from "@/components/DailyTrapCard";
 
 function HomeContent() {
   const router = useRouter();
@@ -401,6 +402,9 @@ function HomeContent() {
           )}
         </>
       )}
+
+      {/* Interactive 15-second Daily Exam Trap Hook */}
+      <DailyTrapCard />
       </div>
     </div>
   );

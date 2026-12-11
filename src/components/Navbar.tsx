@@ -2,27 +2,43 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Crown, RotateCcw } from "lucide-react";
+import { Crown, Flame, RotateCcw, Volume2, VolumeX, Zap } from "lucide-react";
 import {
   getCurrentStudent,
   getMyAttempts,
   syncWithCloudServer,
 } from "@/lib/platformStore";
+import {
+  GamificationState,
+  getGamificationState,
+  toggleSoundEnabled,
+} from "@/lib/gamification";
 import { StudentProfile } from "@/types/platform";
 import { usePathname } from "next/navigation";
 
 export default function Navbar() {
   const [student, setStudent] = useState<StudentProfile | null>(null);
   const [latestAttemptId, setLatestAttemptId] = useState<string | null>(null);
+  const [gami, setGami] = useState<GamificationState>({
+    xp: 0,
+    streakDays: 0,
+    lastActiveDate: "",
+    soundEnabled: true,
+  });
   const pathname = usePathname();
 
   useEffect(() => {
     setStudent(getCurrentStudent());
+    setGami(getGamificationState());
     const myAtts = getMyAttempts();
     setLatestAttemptId(myAtts[0]?.id ?? null);
     syncWithCloudServer().then(() => {
       setStudent(getCurrentStudent());
     });
+
+    const onGamiUpdate = () => setGami(getGamificationState());
+    window.addEventListener("meqyas-gami-update", onGamiUpdate);
+    return () => window.removeEventListener("meqyas-gami-update", onGamiUpdate);
   }, [pathname]);
 
   const isOnExam = pathname.startsWith("/exam/");
@@ -57,29 +73,66 @@ export default function Navbar() {
           </Link>
         )}
 
-        {/* Zero distractions during exam; minimal contextual action otherwise */}
-        {!isOnExam && !isFocusedLesson && (
-          <div className="flex items-center gap-2">
-            {latestAttemptId &&
-              !pathname.startsWith("/results/") &&
-              pathname !== "/" && (
-                <Link
-                  href={`/results/${latestAttemptId}`}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 px-3 py-1.5 rounded-full transition"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>خطتي</span>
-                </Link>
-              )}
-
-            {student?.isPremium ? (
-              <span className="inline-flex items-center gap-1 text-xs font-extrabold bg-amber-100 text-amber-900 px-3 py-1 rounded-full">
-                <Crown className="w-3.5 h-3.5" />
-                <span>VIP</span>
+        {/* Duolingo-style Streak + XP + Sound + Minimal Action */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {gami.xp > 0 && (
+            <div className="flex items-center gap-1.5">
+              <span
+                title="أيام الاستمرارية"
+                className="inline-flex items-center gap-0.5 text-xs font-black text-orange-600 bg-orange-50 border border-orange-200 px-2 py-1 rounded-full"
+              >
+                <Flame className="w-3.5 h-3.5 fill-orange-500" />
+                <span>{Math.max(1, gami.streakDays)}</span>
               </span>
-            ) : null}
-          </div>
-        )}
+              <span
+                title="نقاط الخبرة XP"
+                className="inline-flex items-center gap-0.5 text-xs font-black text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-full"
+              >
+                <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                <span>{gami.xp}</span>
+              </span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              const enabled = toggleSoundEnabled();
+              setGami((prev) => ({ ...prev, soundEnabled: enabled }));
+            }}
+            aria-label={gami.soundEnabled ? "كتم الصوت" : "تفعيل الصوت"}
+            className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+          >
+            {gami.soundEnabled ? (
+              <Volume2 className="w-4 h-4" />
+            ) : (
+              <VolumeX className="w-4 h-4" />
+            )}
+          </button>
+
+          {!isOnExam && !isFocusedLesson && (
+            <>
+              {latestAttemptId &&
+                !pathname.startsWith("/results/") &&
+                pathname !== "/" && (
+                  <Link
+                    href={`/results/${latestAttemptId}`}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 px-2.5 py-1.5 rounded-full transition"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">خطتي</span>
+                  </Link>
+                )}
+
+              {student?.isPremium ? (
+                <span className="inline-flex items-center gap-1 text-xs font-extrabold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full">
+                  <Crown className="w-3.5 h-3.5" />
+                  <span>VIP</span>
+                </span>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
     </header>
   );

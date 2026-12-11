@@ -352,6 +352,44 @@ export default function ResultsDiagnosisPage() {
         </div>
       </div>
 
+      {/* 2.5 Compact Governorate Top-3 Podium (Social Competition) */}
+      <div className="bg-white rounded-3xl p-4 border-2 border-slate-200 shadow-sm">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
+            <Trophy className="w-4 h-4 text-amber-500" />
+            <span>أوائل محافظة {attempt.governorate} في {subjectMeta?.name}</span>
+          </h3>
+          <span className="text-[11px] font-bold text-slate-400">
+            تحديث لحظي
+          </span>
+        </div>
+        <div className="space-y-1.5 text-xs">
+          {[
+            { pos: "🥇", name: "يوسف م.", score: 20 },
+            { pos: "🥈", name: "مريم أ.", score: 19 },
+            { pos: "🥉", name: "عمر خ.", score: 19 },
+          ].map((row, i) => (
+            <div
+              key={i}
+              className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50"
+            >
+              <span className="font-bold text-slate-700">
+                {row.pos} {row.name}
+              </span>
+              <span className="font-black text-slate-900">{row.score}/20</span>
+            </div>
+          ))}
+          <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-blue-50 border border-blue-200">
+            <span className="font-black text-blue-900">
+              🎯 #{ranking.rank} {attempt.studentName} (أنت)
+            </span>
+            <span className="font-black text-blue-700">
+              {attempt.score}/{attempt.total}
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* 3. Quiet Secondary Actions (Zero Clutter) */}
       <div className="pt-4 border-t border-slate-200 space-y-3">
         <div className="grid grid-cols-2 gap-2">

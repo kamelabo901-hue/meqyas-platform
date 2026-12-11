@@ -27,6 +27,13 @@ import {
 } from "@/lib/platformStore";
 import { Lesson, Question } from "@/types/platform";
 import QuestionDiagram from "@/components/QuestionDiagram";
+import {
+  awardXp,
+  getStudentRankTitle,
+  playCelebrationSound,
+  playCorrectSound,
+  playWrongSound,
+} from "@/lib/gamification";
 
 function formatSeconds(sec: number) {
   const m = Math.floor(sec / 60);
@@ -56,6 +63,9 @@ function RemedialContent() {
   const [qIdx, setQIdx] = useState(0);
   const [chosenOpt, setChosenOpt] = useState<number | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
+  const [comboStreak, setComboStreak] = useState(0);
+  const [earnedSessionXp, setEarnedSessionXp] = useState(0);
+  const [rankTitle, setRankTitle] = useState("بداية البطل 🎯");
 
   useEffect(() => {
     const found = getAllLessons().find((l) => l.id === lessonId) || null;
@@ -103,7 +113,15 @@ function RemedialContent() {
     if (chosenOpt !== null || !currentQ) return;
     setChosenOpt(optIdx);
     if (optIdx === currentQ.correctIndex) {
+      playCorrectSound();
       setCorrectCount((c) => c + 1);
+      setComboStreak((s) => s + 1);
+      const gain = 15 + (comboStreak >= 2 ? 5 : 0);
+      awardXp(gain);
+      setEarnedSessionXp((x) => x + gain);
+    } else {
+      playWrongSound();
+      setComboStreak(0);
     }
   };
 
@@ -144,6 +162,10 @@ function RemedialContent() {
         });
       }
     }
+    const updatedGami = awardXp(80);
+    setEarnedSessionXp((x) => x + 80);
+    setRankTitle(getStudentRankTitle(updatedGami.xp));
+    playCelebrationSound();
     setStep("done");
   };
 
@@ -426,10 +448,17 @@ function RemedialContent() {
       {step === "quiz" && currentQ && (
         <div className="flex-1 flex flex-col justify-between">
           <div>
-            <span className="inline-flex items-center gap-1 text-[11px] font-black bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full mb-3">
-              <Sparkles className="w-3.5 h-3.5" />
-              تحدي تقفيل الدرس • سؤال {qIdx + 1} من {questions.length}
-            </span>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="inline-flex items-center gap-1 text-[11px] font-black bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full">
+                <Sparkles className="w-3.5 h-3.5" />
+                تحدي تقفيل الدرس • سؤال {qIdx + 1} من {questions.length}
+              </span>
+              {comboStreak >= 2 && (
+                <span className="text-[11px] font-black bg-orange-100 text-orange-700 px-2.5 py-0.5 rounded-full animate-bounce">
+                  🔥 {comboStreak} صح ورا بعض!
+                </span>
+              )}
+            </div>
 
             <h2 className="text-lg font-black text-slate-900 leading-relaxed mb-3">
               {currentQ.text}
@@ -526,6 +555,14 @@ function RemedialContent() {
             <p className="text-base font-extrabold text-emerald-600 mt-1">
               جبت {correctCount} من {questions.length} ومستواك وترتيبك ارتفعوا!
             </p>
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <span className="text-xs font-black bg-amber-100 text-amber-900 px-3 py-1 rounded-full">
+                ⚡ +{earnedSessionXp} XP
+              </span>
+              <span className="text-xs font-black bg-indigo-100 text-indigo-900 px-3 py-1 rounded-full">
+                رتبتك: {rankTitle}
+              </span>
+            </div>
           </div>
 
           <div className="bg-slate-900 text-white rounded-3xl p-5 text-right space-y-4">
