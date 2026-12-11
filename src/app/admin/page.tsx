@@ -696,6 +696,7 @@ export default function AdminDashboardPage() {
                 <option value="physics">الفيزياء</option>
                 <option value="chemistry">الكيمياء</option>
                 <option value="arabic">اللغة العربية</option>
+                <option value="english">اللغة الإنجليزية</option>
               </select>
             </div>
 

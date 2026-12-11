@@ -1,6 +1,12 @@
 export type StreamType = "science_bio" | "science_math";
 
-export type SubjectId = "physics" | "chemistry" | "arabic" | "math" | "biology";
+export type SubjectId =
+  | "physics"
+  | "chemistry"
+  | "arabic"
+  | "english"
+  | "math"
+  | "biology";
 
 export interface SummaryCard {
   id: string;

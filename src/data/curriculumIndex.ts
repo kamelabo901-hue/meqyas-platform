@@ -15,6 +15,7 @@ import {
   ARABIC_LESSONS_PART2,
   ARABIC_QUESTIONS_PART2,
 } from "./arabicSeedPart2";
+import { ENGLISH_LESSONS, ENGLISH_QUESTIONS } from "./englishSeed";
 
 export const BASE_LESSONS: Lesson[] = [
   ...PHYSICS_LESSONS,
@@ -23,6 +24,7 @@ export const BASE_LESSONS: Lesson[] = [
   ...CHEMISTRY_LESSONS_PART2,
   ...ARABIC_LESSONS,
   ...ARABIC_LESSONS_PART2,
+  ...ENGLISH_LESSONS,
 ];
 
 export const BASE_QUESTIONS: Question[] = [
@@ -32,6 +34,7 @@ export const BASE_QUESTIONS: Question[] = [
   ...CHEMISTRY_QUESTIONS_PART2,
   ...ARABIC_QUESTIONS,
   ...ARABIC_QUESTIONS_PART2,
+  ...ENGLISH_QUESTIONS,
 ];
 
 export function getSubjectMeta(subjectId: SubjectId) {

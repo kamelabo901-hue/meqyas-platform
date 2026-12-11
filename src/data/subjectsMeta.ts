@@ -35,6 +35,17 @@ export const SUBJECTS_META: SubjectMeta[] = [
     accentColor: "amber",
   },
   {
+    id: "english",
+    name: "اللغة الإنجليزية",
+    tagline: "شامل الجرامر (Units 1-12) ومهارات الكتابة والترقيم والقصة",
+    streams: ["science_bio", "science_math"],
+    available: true,
+    chapterBadge: "مشترك علمي علوم ورياضة",
+    durationMinutes: 15,
+    questionCount: 20,
+    accentColor: "indigo",
+  },
+  {
     id: "biology",
     name: "الأحياء",
     tagline: "الدعامة والحركة والـ DNA — يُفتح بعد إتمام المواد المشتركة",

@@ -35,7 +35,7 @@ function SummariesView() {
   const initialSubject = (searchParams.get("subject") || "physics") as SubjectId;
 
   const [subjectId, setSubjectId] = useState<SubjectId>(
-    ["physics", "chemistry", "arabic"].includes(initialSubject)
+    ["physics", "chemistry", "arabic", "english"].includes(initialSubject)
       ? initialSubject
       : "physics"
   );
@@ -85,7 +85,7 @@ function SummariesView() {
       </div>
 
       {/* Subject Tabs */}
-      <div className="grid grid-cols-3 gap-2 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6">
         {activeSubjects.map((s) => (
           <button
             key={s.id}

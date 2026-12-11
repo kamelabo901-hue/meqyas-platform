@@ -76,7 +76,7 @@ function HomeContent() {
     if (qStream === "science_bio" || qStream === "science_math") {
       setStream(qStream);
     }
-    if (qSub && ["physics", "chemistry", "arabic"].includes(qSub)) {
+    if (qSub && ["physics", "chemistry", "arabic", "english"].includes(qSub)) {
       setSubject(qSub);
     }
     setShowNewDiagnostic(Boolean(qSub || qRef || qGov || qStream));
