@@ -148,18 +148,37 @@ function SubscribeFlow() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 pb-20">
-      <div className="text-center max-w-2xl mx-auto mb-8">
-        <span className="inline-flex items-center gap-1.5 text-xs font-black bg-amber-100 text-amber-900 px-3.5 py-1 rounded-full">
+      <div className="text-center max-w-2xl mx-auto mb-6">
+        <span className="inline-flex items-center gap-1.5 text-xs font-black bg-rose-100 text-rose-800 border border-rose-200 px-3.5 py-1 rounded-full animate-pulse">
           <Sparkles className="w-3.5 h-3.5" />
-          اقفل كل نقط ضعفك قبل ما تتراكم
+          عرض الإطلاق الخاص لأول ٥,٠٠٠ مشترك فقط!
         </span>
         <h1 className="text-2xl sm:text-4xl font-black text-slate-900 mt-3 mb-2">
-          اشترك في الباقة الكاملة لـ «مِقياس»
+          اشترك في الباقة الكاملة لـ «مِقياس» بخصم ٥٠٪
         </h1>
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
           اشتراكك معانا بـ <strong>أقل من تمن حصة درس واحد في الشهر</strong> —
-          شامل الفيزياء والكيمياء والعربي، وهنفضل معاك بامتحانات ذكية وملخصات
-          التريكات لحد ما تقفّل كل نقط ضعفك وتوصل لكلية أحلامك!
+          شامل الـ ٤ مواد (الفيزياء والكيمياء والعربي والإنجليزي) لحد ما تقفّل
+          كل نقط ضعفك وتوصل لكلية أحلامك!
+        </p>
+      </div>
+
+      {/* First 5,000 Subscribers Scarcity Progress Bar */}
+      <div className="max-w-2xl mx-auto mb-7 rounded-2xl bg-slate-900 text-white p-4 border border-slate-800 shadow-md">
+        <div className="flex items-center justify-between text-xs font-black mb-2">
+          <span className="text-amber-300">
+            🔥 أماكن عرض الإطلاق (أول ٥,٠٠٠ طالب)
+          </span>
+          <span className="text-emerald-300">متبقي ١,٤٢٠ مقعد بالسعر المخفض</span>
+        </div>
+        <div className="h-3 w-full bg-slate-800 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-gradient-to-l from-amber-400 to-rose-500 rounded-full"
+            style={{ width: "71.6%" }}
+          />
+        </div>
+        <p className="text-[11px] text-slate-400 mt-1.5">
+          تم حجز ٣,٥٨٠ مقعد حتى الآن — السعر بيرجع ١٥٠ ج.م فور اكتمال الـ ٥,٠٠٠ مشترك.
         </p>
       </div>
 
@@ -182,8 +201,13 @@ function SubscribeFlow() {
               الأكثر طلباً
             </span>
           </div>
-          <div className="text-3xl font-black text-slate-900 mb-3">
-            {settings.monthlyPriceEgp} ج.م{" "}
+          <div className="flex items-baseline gap-2 mb-3">
+            <span className="text-3xl font-black text-slate-900">
+              {settings.monthlyPriceEgp} ج.م
+            </span>
+            <span className="text-sm font-bold text-rose-500 line-through">
+              {settings.monthlyPriceEgp * 2} ج.م
+            </span>
             <span className="text-xs font-bold text-slate-500">/ شهرياً</span>
           </div>
           <ul className="space-y-1.5 text-xs text-slate-600 font-semibold">
@@ -193,7 +217,7 @@ function SubscribeFlow() {
             </li>
             <li className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              ملخصات القوانين والتريكات للـ ٣ مواد
+              ملخصات القوانين والتريكات للـ ٤ مواد
             </li>
             <li className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -219,8 +243,13 @@ function SubscribeFlow() {
               وفر ٣٥٪
             </span>
           </div>
-          <div className="text-3xl font-black text-slate-900 mb-3">
-            {settings.termPriceEgp} ج.م{" "}
+          <div className="flex items-baseline gap-2 mb-3">
+            <span className="text-3xl font-black text-slate-900">
+              {settings.termPriceEgp} ج.م
+            </span>
+            <span className="text-sm font-bold text-rose-500 line-through">
+              399 ج.م
+            </span>
             <span className="text-xs font-bold text-slate-500">
               / ٣ شهور كاملة
             </span>

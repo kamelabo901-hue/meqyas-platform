@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
+  DuelSnapshot,
   ExamAttempt,
   Lesson,
   PaymentRequest,
@@ -609,6 +610,50 @@ export async function dbSaveAttempt(attempt: ExamAttempt): Promise<void> {
     local.attempts.unshift(attempt);
   }
   writeLocalDb(local);
+}
+
+export async function dbGetDuelSnapshot(
+  attemptId: string
+): Promise<DuelSnapshot | null> {
+  const clean = attemptId.trim();
+  if (!clean) return null;
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: row } = await sb
+      .from("exam_attempts")
+      .select(
+        "id, student_name, governorate, subject_id, score, total, time_taken_seconds, question_ids"
+      )
+      .eq("id", clean)
+      .maybeSingle();
+
+    if (!row) return null;
+    return {
+      attemptId: row.id,
+      challengerName: row.student_name,
+      governorate: row.governorate,
+      subjectId: row.subject_id,
+      score: row.score,
+      total: row.total,
+      timeTakenSeconds: row.time_taken_seconds,
+      questionIds: row.question_ids || [],
+    };
+  }
+
+  const local = readLocalDb();
+  const found = local.attempts.find((a) => a.id === clean);
+  if (!found) return null;
+  return {
+    attemptId: found.id,
+    challengerName: found.studentName,
+    governorate: found.governorate,
+    subjectId: found.subjectId,
+    score: found.score,
+    total: found.total,
+    timeTakenSeconds: found.timeTakenSeconds,
+    questionIds: found.questionIds || [],
+  };
 }
 
 export async function dbGetAllAttempts(): Promise<ExamAttempt[]> {

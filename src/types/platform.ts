@@ -115,6 +115,17 @@ export interface ReferralRecord {
   createdAt: string;
 }
 
+export interface DuelSnapshot {
+  attemptId: string;
+  challengerName: string;
+  governorate: string;
+  subjectId: SubjectId;
+  score: number;
+  total: number;
+  timeTakenSeconds: number;
+  questionIds: string[];
+}
+
 export interface ExamAttempt {
   id: string;
   studentId?: string;
@@ -126,6 +137,7 @@ export interface ExamAttempt {
   total: number;
   timeTakenSeconds: number;
   questionIds?: string[];
+  duelAgainst?: DuelSnapshot;
   answers: Record<string, number>;
   lessonBreakdown: LessonDiagnosis[];
   weakestThreeLessonIds: string[];

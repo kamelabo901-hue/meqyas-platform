@@ -3,6 +3,7 @@ import {
   dbCheckStudentVip,
   dbCreatePaymentRequest,
   dbGetAllAttempts,
+  dbGetDuelSnapshot,
   dbGetPublicConfig,
   dbGetStudentReferralStats,
   dbRecordReferralIfEligible,
@@ -18,6 +19,12 @@ import {
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
+  const duelAttemptId = searchParams.get("duelAttemptId") || "";
+  if (duelAttemptId) {
+    const duel = await dbGetDuelSnapshot(duelAttemptId);
+    return NextResponse.json({ duel });
+  }
+
   const recoverPhone = searchParams.get("recoverPhone") || "";
   if (recoverPhone) {
     const recovered = await dbRecoverStudentByPhone(recoverPhone);

@@ -12,6 +12,7 @@ import {
   Phone,
   Play,
   Sparkles,
+  Swords,
   User,
   X,
 } from "lucide-react";
@@ -20,15 +21,23 @@ import { evaluateDiagnosticExam } from "@/lib/diagnosticEngine";
 import {
   checkSubjectRetakeEligibility,
   ExamScope,
+  fetchDuelSnapshot,
   generateReferralCode,
   getAllLessons,
   getCurrentStudent,
   getDiagnosticQuestionsForSubject,
   getIncomingReferralCode,
+  getQuestionsForDuel,
   saveCurrentStudent,
   saveExamAttempt,
 } from "@/lib/platformStore";
-import { ExamAttempt, Question, StreamType, SubjectId } from "@/types/platform";
+import {
+  DuelSnapshot,
+  ExamAttempt,
+  Question,
+  StreamType,
+  SubjectId,
+} from "@/types/platform";
 import QuestionDiagram from "@/components/QuestionDiagram";
 import { awardXp, playCelebrationSound } from "@/lib/gamification";
 
@@ -41,9 +50,11 @@ function ExamRunner() {
   const governorate = searchParams.get("gov") || "القاهرة";
   const stream = (searchParams.get("stream") || "science_bio") as StreamType;
   const scope = (searchParams.get("scope") || "full") as ExamScope;
+  const duelParamId = searchParams.get("duel") || "";
 
   const subjectMeta = getSubjectMeta(subjectId);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [duelSnap, setDuelSnap] = useState<DuelSnapshot | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [secondsLeft, setSecondsLeft] = useState(15 * 60);
@@ -62,30 +73,41 @@ function ExamRunner() {
   const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const eligibility = checkSubjectRetakeEligibility(subjectId);
-    if (!eligibility.allowed) {
-      setRetakeGuard({
-        blocked: true,
-        reason: eligibility.reason,
-        latestAttemptId: eligibility.latestAttemptId,
-      });
-      return;
-    }
-    setRetakeGuard({ blocked: false });
-
-    const qs = getDiagnosticQuestionsForSubject(subjectId, scope);
-    setQuestions(qs);
     startTimeRef.current = Date.now();
-
     const existing = getCurrentStudent();
     if (existing) {
       setStudentName(existing.name);
       setStudentPhone(existing.phone);
     }
+
+    if (duelParamId) {
+      setRetakeGuard({ blocked: false });
+      fetchDuelSnapshot(duelParamId).then((snap) => {
+        if (snap) {
+          setDuelSnap(snap);
+          setQuestions(getQuestionsForDuel(subjectId, snap.questionIds));
+        } else {
+          setQuestions(getDiagnosticQuestionsForSubject(subjectId, scope));
+        }
+      });
+    } else {
+      const eligibility = checkSubjectRetakeEligibility(subjectId);
+      if (!eligibility.allowed) {
+        setRetakeGuard({
+          blocked: true,
+          reason: eligibility.reason,
+          latestAttemptId: eligibility.latestAttemptId,
+        });
+        return;
+      }
+      setRetakeGuard({ blocked: false });
+      setQuestions(getDiagnosticQuestionsForSubject(subjectId, scope));
+    }
+
     return () => {
       if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
     };
-  }, [scope, subjectId]);
+  }, [duelParamId, scope, subjectId]);
 
   const finalizeAndSaveAttempt = useCallback(
     (name: string, phone: string) => {
@@ -134,6 +156,7 @@ function ExamRunner() {
         total: evaluation.total,
         timeTakenSeconds: elapsedSeconds,
         questionIds: questions.map((q) => q.id),
+        duelAgainst: duelSnap || undefined,
         answers,
         lessonBreakdown: evaluation.lessonBreakdown,
         weakestThreeLessonIds: evaluation.weakestThreeLessonIds,
@@ -145,7 +168,7 @@ function ExamRunner() {
       playCelebrationSound();
       router.push(`/results/${attemptId}`);
     },
-    [answers, governorate, questions, router, stream, subjectId]
+    [answers, duelSnap, governorate, questions, router, stream, subjectId]
   );
 
   const handleRequestFinish = useCallback(() => {
@@ -310,6 +333,18 @@ function ExamRunner() {
       </div>
 
       {/* Question Meta */}
+      {duelSnap && (
+        <div className="mb-3 px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs font-black text-amber-950">
+          <span className="inline-flex items-center gap-1.5">
+            <Swords className="w-4 h-4 text-amber-600" />
+            <span>مواجهة ضد {duelSnap.challengerName}</span>
+          </span>
+          <span>
+            هدفه لكسره: {Math.min(duelSnap.total, duelSnap.score + 1)}/{duelSnap.total}
+          </span>
+        </div>
+      )}
+
       <div className="flex items-center justify-between mb-3">
         <span className="text-xs font-extrabold text-slate-500">
           {subjectMeta?.name} • سؤال {currentIndex + 1} من {questions.length}

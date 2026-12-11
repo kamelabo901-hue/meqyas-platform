@@ -2,6 +2,7 @@
 
 import { BASE_LESSONS, BASE_QUESTIONS } from "@/data/curriculumIndex";
 import {
+  DuelSnapshot,
   ExamAttempt,
   Lesson,
   PaymentRequest,
@@ -287,6 +288,50 @@ export function getAllQuestions(subjectId?: SubjectId): Question[] {
 export function addCustomQuestions(newQuestions: Question[]): void {
   const existing = safeRead<Question[]>(KEYS.CUSTOM_QUESTIONS, []);
   safeWrite(KEYS.CUSTOM_QUESTIONS, [...existing, ...newQuestions]);
+}
+
+export async function fetchDuelSnapshot(
+  attemptId: string
+): Promise<DuelSnapshot | null> {
+  const local = getAttemptById(attemptId);
+  if (local) {
+    return {
+      attemptId: local.id,
+      challengerName: local.studentName,
+      governorate: local.governorate,
+      subjectId: local.subjectId,
+      score: local.score,
+      total: local.total,
+      timeTakenSeconds: local.timeTakenSeconds,
+      questionIds: local.questionIds || [],
+    };
+  }
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch(
+      `/api/public/sync?duelAttemptId=${encodeURIComponent(attemptId)}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { duel: DuelSnapshot | null };
+    return data.duel || null;
+  } catch {
+    return null;
+  }
+}
+
+export function getQuestionsForDuel(
+  subjectId: SubjectId,
+  questionIds: string[]
+): Question[] {
+  const pool = getAllQuestions(subjectId);
+  if (questionIds.length > 0) {
+    const exact = questionIds
+      .map((id) => pool.find((q) => q.id === id))
+      .filter((q): q is Question => Boolean(q));
+    if (exact.length >= 10) return exact;
+  }
+  return getDiagnosticQuestionsForSubject(subjectId, "full");
 }
 
 export async function recoverAccountByPhone(phone: string): Promise<{

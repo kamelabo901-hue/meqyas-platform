@@ -16,7 +16,7 @@ import {
   Image as ImageIcon,
   Lock,
   Play,
-  Share2,
+  Swords,
   Trophy,
   XCircle,
 } from "lucide-react";
@@ -157,15 +157,14 @@ export default function ResultsDiagnosisPage() {
   const handleShareChallenge = async () => {
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://meqyas.app";
-    const text = `🔥 جبت ${attempt.score}/${attempt.total} في ${
+    const duelUrl = `${origin}/challenge/${attempt.id}?ref=${encodeURIComponent(
+      myRefCode
+    )}`;
+    const text = `⚔️ بتحداك ١ ضد ١ في نفس الـ ٢٠ سؤال بتوع ${
       subjectMeta?.name
-    } على منصة «مِقياس»، وترتيبي الـ ${ranking.rank} ${
-      ranking.mode === "governorate"
-        ? `على محافظة ${attempt.governorate} من ${ranking.totalParticipants} طالب`
-        : `على الجمهورية من ${ranking.totalParticipants} طالب`
-    }!\nاتحداك تكسر رقمي في ١٥ دقيقة:\n${origin}/?gov=${encodeURIComponent(
-      attempt.governorate
-    )}&subject=${attempt.subjectId}&ref=${encodeURIComponent(myRefCode)}`;
+    } على «مِقياس»!\nأنا جبت ${attempt.score}/${attempt.total} وترتيبي الـ #${
+      ranking.rank
+    } — وريني هتكسر رقمي ولا لأ:\n${duelUrl}`;
 
     try {
       if (navigator.share) {
@@ -184,6 +183,63 @@ export default function ResultsDiagnosisPage() {
 
   return (
     <div className="max-w-lg mx-auto px-4 pt-5 pb-16 space-y-6">
+      {/* 0. Head-to-Head 1v1 Duel Verdict Banner (when entered from a friend's duel link!) */}
+      {attempt.duelAgainst && (() => {
+        const opp = attempt.duelAgainst;
+        const wonByScore = attempt.score > opp.score;
+        const tiedScore = attempt.score === opp.score;
+        const wonBySpeed = tiedScore && attempt.timeTakenSeconds < opp.timeTakenSeconds;
+        const isWinner = wonByScore || wonBySpeed;
+
+        return (
+          <div
+            className={`rounded-3xl p-5 border-2 shadow-md ${
+              isWinner
+                ? "bg-gradient-to-l from-emerald-50 to-teal-50 border-emerald-400"
+                : "bg-gradient-to-l from-amber-50 to-orange-50 border-amber-300"
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-black bg-slate-900 text-white px-3 py-1 rounded-full">
+                <Swords className="w-3.5 h-3.5 text-amber-400" />
+                <span>نتيجة المواجهة ١ ضد ١</span>
+              </span>
+              <span className="text-xs font-black text-slate-700">
+                {isWinner ? "🏆 كسبت التحدي!" : "🔥 منافسة قوية!"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 items-center text-center bg-white rounded-2xl p-3 border border-slate-200 my-2">
+              <div>
+                <p className="text-xs font-black text-slate-900 truncate">
+                  {attempt.studentName} (أنت)
+                </p>
+                <p className="text-2xl font-black text-emerald-600">
+                  {attempt.score}/{attempt.total}
+                </p>
+              </div>
+              <div className="text-xs font-black text-slate-400">VS</div>
+              <div>
+                <p className="text-xs font-black text-slate-900 truncate">
+                  {opp.challengerName}
+                </p>
+                <p className="text-2xl font-black text-blue-600">
+                  {opp.score}/{opp.total}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs font-bold text-slate-700 text-center">
+              {wonByScore
+                ? `تفوقت على ${opp.challengerName} بـ ${attempt.score - opp.score} درجة! ابعت تحديك لصاحب تالت تحت 👇`
+                : wonBySpeed
+                ? `تعادلتم في الدرجة وكسبت أنت بفارق السرعة! ⚡`
+                : `فرق بسيط عن ${opp.challengerName}! قفّل المحطة ١ تحت وابعت التحدي لصحابك!`}
+            </p>
+          </div>
+        );
+      })()}
+
       {/* 1. Compact Score + Real Governorate Rank + Dream College Jump */}
       <div className="bg-slate-900 text-white rounded-3xl p-5 shadow-xl">
         <div className="flex items-center justify-between gap-2 mb-4">
@@ -334,7 +390,7 @@ export default function ResultsDiagnosisPage() {
                         className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-blue-700 border-b-4 border-slate-950 text-white font-black text-xs flex items-center justify-center gap-1.5 transition"
                       >
                         <Crown className="w-3.5 h-3.5 text-amber-400" />
-                        <span>اشترك معانا وافتح خطتك كلها</span>
+                        <span>عرض أول ٥٠٠٠ مشترك: افتح الكل بـ ٧٥ ج</span>
                       </Link>
                       <Link
                         href="/rewards"
@@ -437,24 +493,44 @@ export default function ResultsDiagnosisPage() {
 
       {/* 3. Quiet Secondary Actions (Zero Clutter) */}
       <div className="pt-4 border-t border-slate-200 space-y-3">
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={handleShareChallenge}
-            className="py-2.5 px-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1.5"
-          >
-            <Share2 className="w-3.5 h-3.5 text-blue-600" />
-            <span>{copiedChallenge ? "تم نسخ التحدي!" : "اتحدى صاحبك"}</span>
-          </button>
+        {/* Prominent 1v1 Friend Duel Launcher */}
+        <div className="rounded-3xl p-4 bg-gradient-to-l from-indigo-950 to-slate-900 text-white space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-300">
+              <Swords className="w-4 h-4" />
+              <span>تحدي الأصدقاء ١ ضد ١</span>
+            </span>
+            <span className="text-[11px] font-bold bg-white/10 px-2.5 py-0.5 rounded-full text-emerald-300">
+              +يفتحلك المحطة ٢ مجاناً 🎁
+            </span>
+          </div>
+          <p className="text-xs text-slate-300 font-semibold leading-relaxed">
+            ابعت لصاحبك <strong>نفس الـ ٢٠ سؤال بالظبط</strong> وشوف هيكسر رقمك (
+            {attempt.score}/{attempt.total}) ولا لأ!
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={handleShareChallenge}
+              className="col-span-2 py-3 px-3 rounded-2xl bg-amber-400 hover:bg-amber-300 border-b-4 border-amber-600 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 transition"
+            >
+              <Swords className="w-4 h-4" />
+              <span>
+                {copiedChallenge
+                  ? "تم نسخ لينك التحدي!"
+                  : "ابعت تحدي ١ ضد ١ لصاحبك"}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowImageCard(true)}
-            className="py-2.5 px-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-1.5"
-          >
-            <ImageIcon className="w-3.5 h-3.5 text-amber-600" />
-            <span>صورة ترتيبي</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowImageCard(true)}
+              className="py-3 px-2 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs flex items-center justify-center gap-1"
+            >
+              <ImageIcon className="w-3.5 h-3.5 text-amber-300" />
+              <span>صورتي</span>
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center justify-center gap-4 text-xs font-bold text-slate-500">
