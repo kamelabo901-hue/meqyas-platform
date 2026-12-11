@@ -49,6 +49,17 @@ export default function RootLayout({
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f7f8ef] text-slate-900 overflow-x-hidden">
         <Navbar />
         <main className="flex-1">{children}</main>
+        <footer className="py-5 px-4 text-center text-xs text-slate-400">
+          <a
+            href="https://www.facebook.com/share/1CXRWAAxHg/"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 font-bold text-slate-500 hover:text-blue-600 transition"
+          >
+            <span>تابع صفحة «مِقياس» الرسمية على فيسبوك</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </footer>
       </body>
     </html>
   );
