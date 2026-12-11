@@ -2,16 +2,16 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Clock,
-  Lock,
-  MapPin,
   Phone,
+  Sparkles,
   User,
+  X,
 } from "lucide-react";
 import { getSubjectMeta } from "@/data/curriculumIndex";
 import { evaluateDiagnosticExam } from "@/lib/diagnosticEngine";
@@ -45,7 +45,6 @@ function ExamRunner() {
   const [secondsLeft, setSecondsLeft] = useState(15 * 60);
   const [showLeadGate, setShowLeadGate] = useState(false);
 
-  // Lead Gate Form
   const [studentName, setStudentName] = useState("");
   const [studentPhone, setStudentPhone] = useState("");
   const [gateError, setGateError] = useState("");
@@ -75,7 +74,7 @@ function ExamRunner() {
       const profile = {
         id: studentId,
         name: name.trim() || "طالب مِقياس",
-        email: existing?.email || `${studentId}@google-oauth.local`,
+        email: existing?.email || `${studentId}@meqyas.local`,
         phone: phone.trim(),
         governorate,
         stream,
@@ -136,7 +135,6 @@ function ExamRunner() {
     }
   }, [finalizeAndSaveAttempt]);
 
-  // 15-minute Countdown Timer
   useEffect(() => {
     if (questions.length === 0 || showLeadGate) return;
     const timer = setInterval(() => {
@@ -163,21 +161,19 @@ function ExamRunner() {
 
   const answeredCount = Object.keys(answers).length;
   const currentQuestion = questions[currentIndex];
-
-  const handleQuickGoogleSign = () => {
-    const cleanPhone = studentPhone.trim() || "01000000000";
-    const cleanName = studentName.trim() || "طالب ثانوية عامة";
-    finalizeAndSaveAttempt(cleanName, cleanPhone);
-  };
+  const progressPct =
+    questions.length > 0
+      ? Math.round(((currentIndex + 1) / questions.length) * 100)
+      : 0;
 
   const handleManualGateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (studentName.trim().length < 2) {
-      setGateError("اكتب اسمك عشان يظهر في شهادة الترتيب والتحدي.");
+      setGateError("اكتب اسمك الأول عشان يظهر في خريطتك.");
       return;
     }
     if (studentPhone.trim().length < 10) {
-      setGateError("اكتب رقم واتساب صحيح (١١ رقم) لحفظ نتيجتك وترتيبك.");
+      setGateError("اكتب رقم واتساب صحيح (١١ رقم) لحفظ نتيجتك.");
       return;
     }
     setGateError("");
@@ -186,102 +182,72 @@ function ExamRunner() {
 
   if (!currentQuestion) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center">
-        <p className="font-bold text-slate-600">جاري تجهيز أسئلة الامتحان...</p>
+      <div className="max-w-md mx-auto px-4 py-20 text-center font-bold text-slate-500">
+        بنجهزلك الأسئلة...
       </div>
     );
   }
 
+  const isLastQuestion = currentIndex === questions.length - 1;
+
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 pb-20">
-      {/* Top Sticky Exam Bar */}
-      <div className="sticky top-16 z-30 path-card p-3.5 sm:p-4 shadow-sm mb-5 flex items-center justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-black text-sm sm:text-base text-slate-900">
-              امتحان {subjectMeta?.name || "التشخيص"}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">
-              <MapPin className="w-3 h-3" />
-              {governorate}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            تم حل {answeredCount} من {questions.length} سؤال
-          </p>
+    <div className="max-w-lg mx-auto px-4 pt-5 pb-16 min-h-[calc(100vh-3.5rem)] flex flex-col">
+      {/* Duolingo-style Clean Top Progress Bar */}
+      <div className="flex items-center gap-3 mb-6">
+        <Link
+          href="/"
+          aria-label="خروج"
+          className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition"
+        >
+          <X className="w-5 h-5" />
+        </Link>
+
+        <div className="flex-1 h-4 bg-slate-200 rounded-full overflow-hidden">
           <div
-            className="mt-2 h-2 w-40 max-w-full overflow-hidden rounded-full bg-slate-100 sm:w-56"
-            role="progressbar"
-            aria-label="تقدم الإجابة"
-            aria-valuemin={0}
-            aria-valuemax={questions.length}
-            aria-valuenow={answeredCount}
-          >
-            <div
-              className="h-full rounded-full bg-[#58cc02] transition-all"
-              style={{ width: `${(answeredCount / questions.length) * 100}%` }}
-            />
-          </div>
+            className="h-full bg-gradient-to-l from-emerald-500 to-green-500 rounded-full transition-all duration-300"
+            style={{ width: `${Math.max(5, progressPct)}%` }}
+          />
         </div>
 
         <div
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-black text-sm sm:text-base border ${
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-black text-xs shrink-0 ${
             secondsLeft <= 60
-              ? "bg-rose-50 text-rose-700 border-rose-300 animate-pulse"
-              : secondsLeft <= 180
-              ? "bg-amber-50 text-amber-800 border-amber-300"
-              : "bg-slate-900 text-white border-slate-900"
+              ? "bg-rose-100 text-rose-700 animate-pulse"
+              : "bg-slate-200/80 text-slate-700"
           }`}
         >
-          <Clock className="w-4 h-4" />
+          <Clock className="w-3.5 h-3.5" />
           <span dir="ltr">{formattedTime}</span>
         </div>
       </div>
 
-      {/* Question Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-4">
-        {questions.map((q, idx) => {
-          const isAnswered = answers[q.id] !== undefined;
-          const isCurrent = idx === currentIndex;
-          return (
-            <button
-              key={q.id}
-              type="button"
-              onClick={() => setCurrentIndex(idx)}
-              className={`w-8 h-8 shrink-0 rounded-lg text-xs font-extrabold border transition ${
-                isCurrent
-                  ? "bg-[#58cc02] text-white border-[#46a302] scale-105 shadow-[0_2px_0_#46a302]"
-                  : isAnswered
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                  : "bg-white text-slate-500 border-slate-200 hover:bg-slate-100"
-              }`}
-            >
-              {idx + 1}
-            </button>
-          );
-        })}
+      {/* Question Meta */}
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-xs font-extrabold text-slate-500">
+          {subjectMeta?.name} • سؤال {currentIndex + 1} من {questions.length}
+        </span>
+        {currentIndex > 0 && (
+          <button
+            type="button"
+            onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+            className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-slate-700"
+          >
+            <ArrowRight className="w-3.5 h-3.5" />
+            <span>السابق</span>
+          </button>
+        )}
       </div>
 
-      {/* Question Card */}
-      <div className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
-          <span className="text-xs font-extrabold text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
-            السؤال {currentIndex + 1} من {questions.length}
-          </span>
-          {currentQuestion.difficulty === "trap" && (
-            <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-              سؤال يفرز المتفوقين
-            </span>
-          )}
-        </div>
-
-        <h2 className="text-base sm:text-xl font-extrabold text-slate-900 leading-relaxed mb-4">
+      {/* Question Text + Optional SVG Diagram */}
+      <div className="flex-1">
+        <h2 className="text-lg sm:text-xl font-black text-slate-900 leading-relaxed mb-3">
           {currentQuestion.text}
         </h2>
 
         <QuestionDiagram type={currentQuestion.diagram} />
 
-        <div className="space-y-3 mt-4">
+        {/* Duolingo 3D Tactile Option Buttons (Auto-Advance on Tap) */}
+        <div className="space-y-3 mt-5">
           {currentQuestion.options.map((opt, optIdx) => {
             const selected = answers[currentQuestion.id] === optIdx;
             const letters = ["أ", "ب", "ج", "د"];
@@ -302,129 +268,93 @@ function ExamRunner() {
                       setCurrentIndex((prevIdx) =>
                         Math.min(questions.length - 1, prevIdx + 1)
                       );
-                    }, 240);
+                    }, 230);
                   }
                 }}
-                className={`w-full text-right p-4 rounded-2xl border-2 transition flex items-center gap-3 ${
+                className={`w-full text-right p-4 rounded-2xl border-2 border-b-4 transition-all active:border-b-2 active:translate-y-0.5 flex items-center gap-3 ${
                   selected
-                  ? "border-[#58cc02] bg-[#f3ffe4] text-[#263528] shadow-[0_3px_0_#d8edc8] scale-[1.01]"
+                    ? "border-blue-600 bg-blue-50 text-blue-950"
                     : "border-slate-200 hover:border-slate-300 bg-white text-slate-800"
                 }`}
               >
                 <span
-                  className={`w-8 h-8 rounded-xl font-black text-sm flex items-center justify-center shrink-0 ${
+                  className={`w-8 h-8 rounded-xl font-black text-sm flex items-center justify-center shrink-0 border ${
                     selected
-                      ? "bg-[#58cc02] text-white"
-                      : "bg-slate-100 text-slate-600"
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "bg-slate-50 text-slate-500 border-slate-200"
                   }`}
                 >
                   {letters[optIdx] || optIdx + 1}
                 </span>
-                <span className="font-bold text-sm sm:text-base">{opt}</span>
+                <span className="font-bold text-sm sm:text-base leading-snug">
+                  {opt}
+                </span>
               </button>
             );
           })}
         </div>
-
-        {/* Navigation Footer */}
-        <div className="mt-7 pt-5 border-t border-slate-100 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            disabled={currentIndex === 0}
-            onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 disabled:opacity-40 hover:bg-slate-50"
-          >
-            <ArrowRight className="w-4 h-4" />
-            <span>السابق</span>
-          </button>
-
-          {currentIndex < questions.length - 1 ? (
-            <button
-              type="button"
-              onClick={() =>
-                setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))
-              }
-              className="path-cta inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-sm font-extrabold"
-            >
-              <span>السؤال التالي</span>
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleRequestFinish}
-              className="path-cta inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm sm:text-base font-black"
-            >
-              <CheckCircle2 className="w-5 h-5" />
-              <span>تسليم الامتحان وإظهار الترتيب</span>
-            </button>
-          )}
-        </div>
       </div>
 
-      {/* Early Submit Bar if student answered enough or wants immediate diagnosis */}
-      {currentIndex < questions.length - 1 && answeredCount >= 3 && (
-        <div className="mt-4 text-center">
+      {/* Bottom Submit Button (appears clearly on last question or as quiet early finish) */}
+      <div className="mt-8 pt-4">
+        {isLastQuestion ? (
           <button
             type="button"
             onClick={handleRequestFinish}
-            className="text-xs font-bold text-slate-500 hover:text-blue-700 underline"
+            className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base flex items-center justify-center gap-2 transition"
           >
-            إنهاء الامتحان الآن وإظهار التشخيص والترتيب ({answeredCount}/
-            {questions.length} محلول)
+            <CheckCircle2 className="w-5 h-5" />
+            <span>اظهر نتيجتي وخريطة دروسي الآن</span>
           </button>
-        </div>
-      )}
+        ) : answeredCount >= 5 ? (
+          <button
+            type="button"
+            onClick={handleRequestFinish}
+            className="w-full py-2.5 text-center text-xs font-bold text-slate-400 hover:text-slate-700"
+          >
+            تسليم بدري وإظهار التشخيص ({answeredCount}/{questions.length})
+          </button>
+        ) : null}
+      </div>
 
-      {/* Post-Exam Lead Capture Modal (High Conversion Gate) */}
+      {/* Post-Exam Quick Save Modal */}
       {showLeadGate && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4">
-              <CheckCircle2 className="w-7 h-7" />
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4 mx-auto">
+              <Sparkles className="w-7 h-7" />
             </div>
 
-            <h3 className="text-xl font-black text-slate-900 mb-1.5">
-              تم تصحيح امتحانك وكشف أضعف ٣ دروس!
+            <h3 className="text-xl font-black text-slate-900 text-center mb-1">
+              عاش! خلصت القياس 🎉
             </h3>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-5">
-              سجل بياناتك في ثانية عشان نحفظ نتيجتك ونظهر{" "}
-              <strong>ترتيبك الحقيقي في محافظة {governorate}</strong> وخطة
-              الإنقاذ.
+            <p className="text-xs sm:text-sm text-slate-500 text-center mb-5">
+              جهّزنالك ترتيبك في <strong>{governorate}</strong> وخريطة أضعف ٣
+              دروس عندك — اكتب اسمك ورقمك عشان تفتحها!
             </p>
 
-            <form onSubmit={handleManualGateSubmit} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  اسمك (هيظهر في كارت الترتيب والتحدي)
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="مثال: محمد أحمد"
-                    value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
-                    className="w-full rounded-xl border-2 border-slate-200 px-3.5 py-2.5 pr-9 text-sm font-bold focus:border-blue-600 focus:outline-none"
-                  />
-                  <User className="w-4 h-4 text-slate-400 absolute right-3 top-3.5" />
-                </div>
+            <form onSubmit={handleManualGateSubmit} className="space-y-3">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="اسمك الأول (مثال: محمد)"
+                  value={studentName}
+                  onChange={(e) => setStudentName(e.target.value)}
+                  className="w-full rounded-2xl border-2 border-slate-200 px-3.5 py-3 pr-10 text-sm font-bold focus:border-emerald-500 focus:outline-none"
+                />
+                <User className="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5" />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  رقم الواتساب (لحفظ حسابك وإرسال تقرير التطور)
-                </label>
-                <div className="relative">
-                  <input
-                    type="tel"
-                    dir="ltr"
-                    placeholder="01012345678"
-                    value={studentPhone}
-                    onChange={(e) => setStudentPhone(e.target.value)}
-                    className="w-full rounded-xl border-2 border-slate-200 px-3.5 py-2.5 text-right text-sm font-bold focus:border-blue-600 focus:outline-none"
-                  />
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
-                </div>
+              <div className="relative">
+                <input
+                  type="tel"
+                  dir="ltr"
+                  placeholder="01012345678"
+                  value={studentPhone}
+                  onChange={(e) => setStudentPhone(e.target.value)}
+                  className="w-full rounded-2xl border-2 border-slate-200 px-3.5 py-3 text-right text-sm font-bold focus:border-emerald-500 focus:outline-none"
+                />
+                <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
               </div>
 
               {gateError && (
@@ -436,24 +366,9 @@ function ExamRunner() {
 
               <button
                 type="submit"
-                className="path-cta w-full py-3.5 rounded-xl font-black text-sm sm:text-base"
+                className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base transition"
               >
-                إظهار درجتي وترتيبي على المحافظة الآن
-              </button>
-
-              <div className="relative py-1 text-center">
-                <span className="text-[11px] text-slate-400 bg-white px-2">
-                  أو بضغطة واحدة
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleQuickGoogleSign}
-                className="w-full py-3 rounded-xl border-2 border-slate-200 hover:bg-slate-50 text-slate-800 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition"
-              >
-                <Lock className="w-3.5 h-3.5 text-emerald-600" />
-                <span>دخول سريع بحساب Google وإظهار النتيجة</span>
+                افتح نتيجتي وترتيبي الآن
               </button>
             </form>
           </div>
@@ -467,9 +382,7 @@ export default function ExamPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-12 text-center font-bold text-slate-600">
-          جاري فتح الامتحان...
-        </div>
+        <div className="p-12 text-center font-bold text-slate-500">...</div>
       }
     >
       <ExamRunner />

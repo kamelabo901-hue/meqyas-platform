@@ -4,15 +4,18 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
-  ArrowRight,
-  BookOpen,
+  AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   Crown,
   ExternalLink,
   FlaskConical,
+  Gift,
+  KeyRound,
   Play,
   Sparkles,
   Trophy,
+  X,
   XCircle,
 } from "lucide-react";
 import {
@@ -31,6 +34,8 @@ function formatSeconds(sec: number) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+type StationStep = "video" | "lab" | "quiz" | "done";
+
 function RemedialContent() {
   const params = useParams<{ lessonId: string }>();
   const searchParams = useSearchParams();
@@ -39,26 +44,31 @@ function RemedialContent() {
 
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [labChoice, setLabChoice] = useState<number | null>(null);
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
-  const [quizSubmitted, setQuizSubmitted] = useState(false);
-  const [quizScore, setQuizScore] = useState(0);
   const [isPremium, setIsPremium] = useState(false);
+
+  // Duolingo Step-by-Step Station State
+  const [step, setStep] = useState<StationStep>("video");
+  const [labChoice, setLabChoice] = useState<number | null>(null);
+
+  // Duolingo One-by-One Instant Feedback Quiz State
+  const [qIdx, setQIdx] = useState(0);
+  const [chosenOpt, setChosenOpt] = useState<number | null>(null);
+  const [correctCount, setCorrectCount] = useState(0);
 
   useEffect(() => {
     const found = getAllLessons().find((l) => l.id === lessonId) || null;
     setLesson(found);
-    setQuestions(getRemedialQuestionsForLesson(lessonId));
+    setQuestions(getRemedialQuestionsForLesson(lessonId).slice(0, 5));
     setIsPremium(getCurrentStudent()?.isPremium ?? false);
   }, [lessonId]);
 
   if (!lesson) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+      <div className="max-w-md mx-auto px-4 py-20 text-center">
         <p className="font-bold text-slate-600 mb-4">لم يتم العثور على الدرس.</p>
         <Link
           href="/"
-          className="px-5 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-sm"
+          className="px-5 py-3 rounded-2xl bg-blue-600 text-white font-black text-sm"
         >
           العودة للرئيسية
         </Link>
@@ -66,15 +76,35 @@ function RemedialContent() {
     );
   }
 
-  const handleQuizSubmit = () => {
-    let correct = 0;
-    for (const q of questions) {
-      if (quizAnswers[q.id] === q.correctIndex) correct += 1;
-    }
-    setQuizScore(correct);
-    setQuizSubmitted(true);
+  const backHref = attemptId ? `/results/${attemptId}` : "/summaries";
+  const currentQ = questions[qIdx];
 
-    // Update attempt progress if linked to an attempt!
+  const progressPct =
+    step === "video"
+      ? 22
+      : step === "lab"
+      ? 45
+      : step === "quiz"
+      ? 50 + Math.round(((qIdx + (chosenOpt !== null ? 1 : 0)) / Math.max(1, questions.length)) * 45)
+      : 100;
+
+  const handleSelectQuizOption = (optIdx: number) => {
+    if (chosenOpt !== null || !currentQ) return;
+    setChosenOpt(optIdx);
+    if (optIdx === currentQ.correctIndex) {
+      setCorrectCount((c) => c + 1);
+    }
+  };
+
+  const handleNextQuizStep = () => {
+    if (qIdx < questions.length - 1) {
+      setQIdx((i) => i + 1);
+      setChosenOpt(null);
+      return;
+    }
+
+    // Finished all remedial questions! Save progress & celebrate
+    const finalScore = correctCount;
     if (attemptId) {
       const attempt = getAttemptById(attemptId);
       if (attempt) {
@@ -82,18 +112,20 @@ function RemedialContent() {
           if (lb.lessonId !== lesson.id) return lb;
           const newPct =
             questions.length > 0
-              ? Math.max(lb.percentage, Math.round((correct / questions.length) * 100))
+              ? Math.max(
+                  lb.percentage,
+                  Math.round((finalScore / questions.length) * 100)
+                )
               : lb.percentage;
           return {
             ...lb,
             percentage: newPct,
             remedialCompleted: true,
-            remedialScore: correct,
+            remedialScore: finalScore,
             remedialTotal: questions.length,
           };
         });
-        // Boost overall score slightly if remedial improved mastery
-        const bonus = correct >= Math.ceil(questions.length * 0.66) ? 2 : 1;
+        const bonus = finalScore >= Math.ceil(questions.length * 0.6) ? 2 : 1;
         saveExamAttempt({
           ...attempt,
           score: Math.min(attempt.total, attempt.score + bonus),
@@ -101,340 +133,370 @@ function RemedialContent() {
         });
       }
     }
+    setStep("done");
   };
 
   const embedYoutubeUrl = `https://www.youtube.com/embed/${lesson.youtubeId}?start=${lesson.startSeconds}&end=${lesson.endSeconds}&rel=0`;
   const directYoutubeUrl = `https://www.youtube.com/watch?v=${lesson.youtubeId}&t=${lesson.startSeconds}s`;
+  const firstCard = lesson.summaryCards[0];
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-7 pb-20 space-y-6">
-      {/* Top Breadcrumb */}
-      <div className="flex items-center justify-between gap-2">
-        {attemptId ? (
-          <Link
-            href={`/results/${attemptId}`}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-slate-600 hover:text-blue-700"
-          >
-            <ArrowRight className="w-4 h-4" />
-            <span>العودة لتقرير التشخيص وترتيب المحافظة</span>
-          </Link>
-        ) : (
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-slate-600 hover:text-blue-700"
-          >
-            <ArrowRight className="w-4 h-4" />
-            <span>الرئيسية</span>
-          </Link>
-        )}
+    <div className="max-w-lg mx-auto px-4 pt-5 pb-20 min-h-[calc(100vh-3.5rem)] flex flex-col">
+      {/* Duolingo Station Progress Bar */}
+      <div className="flex items-center gap-3 mb-5">
+        <Link
+          href={backHref}
+          aria-label="العودة للمسار"
+          className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+        >
+          <X className="w-5 h-5" />
+        </Link>
 
-        <span className="text-xs font-extrabold bg-[#e8f8dc] text-[#368b0b] px-3 py-1 rounded-full border border-[#d6edc5]">
-          المرحلة ٢ من ٣ · علاج الدرس
-        </span>
-      </div>
-
-      {/* Lesson Header */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
-        <span className="text-xs font-bold text-slate-500">
-          {lesson.chapterTitle}
-        </span>
-        <h1 className="text-xl sm:text-2xl font-black text-slate-900 mt-1 mb-2">
-          علاج درس: {lesson.title}
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-600">{lesson.shortDesc}</p>
-      </div>
-
-      {/* Step 4A: Official Timestamped Teacher Video */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
-              <Play className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="font-black text-base text-slate-900">
-                ١. مقطع الإنقاذ المحدد بالوقت ({lesson.teacherName})
-              </h2>
-              <p className="text-xs text-slate-500">{lesson.videoTitle}</p>
-            </div>
-          </div>
-
-          <span className="text-xs font-extrabold bg-rose-50 text-rose-700 px-3 py-1 rounded-full border border-rose-200">
-            من الدقيقة {formatSeconds(lesson.startSeconds)} إلى{" "}
-            {formatSeconds(lesson.endSeconds)} فقط
-          </span>
-        </div>
-
-        <div className="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-200">
-          <iframe
-            src={embedYoutubeUrl}
-            title={lesson.videoTitle}
-            className="w-full h-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
+        <div className="flex-1 h-4 bg-slate-200 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-gradient-to-l from-emerald-500 to-green-500 rounded-full transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-          <span>توفير للوقت: متتفرجش على المحاضرة كاملة، ركز في المقطع ده بس.</span>
-          <a
-            href={directYoutubeUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 font-bold text-blue-600 hover:underline"
-          >
-            <span>فتح في يوتيوب</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
+        <span className="text-xs font-black text-emerald-700 shrink-0">
+          {step === "video"
+            ? "١ / ٣"
+            : step === "lab"
+            ? "٢ / ٣"
+            : step === "quiz"
+            ? "٣ / ٣"
+            : "تم ✓"}
+        </span>
       </div>
 
-      {/* Step 4B: Interactive PhET Simulation (Physics / Chemistry) OR Arabic Grammar Lab */}
-      {lesson.phetUrl && (
-        <div className="bg-white rounded-3xl p-6 border-2 border-indigo-200 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
-                <FlaskConical className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="font-black text-base text-slate-900">
-                  ٢. معمل المحاكاة التفاعلي (PhET) — جرب بإيدك!
-                </h2>
-                <p className="text-xs text-slate-500">
-                  افهم الفكرة عملياً في دقيقة عشان مستحيل تنساها في اللجنة
-                </p>
-              </div>
-            </div>
-            <a
-              href={lesson.phetUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-full hover:bg-indigo-100"
-            >
-              <span>ملء الشاشة</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
-
-          {lesson.phetTip && (
-            <div className="mb-4 p-3.5 rounded-2xl bg-indigo-50 border border-indigo-100 text-xs sm:text-sm font-bold text-indigo-950">
-              🧪 تجربة مطلوبة منك: {lesson.phetTip}
-            </div>
-          )}
-
-          <div className="w-full h-[380px] sm:h-[460px] rounded-2xl overflow-hidden bg-slate-900 border border-slate-200">
-            <iframe
-              src={lesson.phetUrl}
-              title={`PhET - ${lesson.title}`}
-              className="w-full h-full"
-              allowFullScreen
-            />
-          </div>
-        </div>
-      )}
-
-      {lesson.arabicLab && (
-        <div className="bg-white rounded-3xl p-6 border-2 border-amber-200 shadow-sm">
-          <div className="flex items-center gap-2.5 mb-4">
-            <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-              <Sparkles className="w-5 h-5" />
-            </div>
+      {/* STEP 1: Focused Teacher Video Clip + 10-Second Summary */}
+      {step === "video" && (
+        <div className="flex-1 flex flex-col justify-between space-y-5">
+          <div className="space-y-4">
             <div>
-              <h2 className="font-black text-base text-slate-900">
-                ٢. مختبر التطبيق السريع قبل الامتحان الثاني
-              </h2>
-              <p className="text-xs text-slate-500">
-                طبّق القاعدة بإيدك على المثال ده الأول
+              <span className="inline-flex items-center gap-1 text-[11px] font-black bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full">
+                <Play className="w-3 h-3 fill-current" />
+                خطوة ١: افهم الفكرة في دقائق
+              </span>
+              <h1 className="text-xl font-black text-slate-900 mt-1.5">
+                {lesson.title}
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {lesson.teacherName} • من {formatSeconds(lesson.startSeconds)}{" "}
+                إلى {formatSeconds(lesson.endSeconds)}
               </p>
             </div>
-          </div>
 
-          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-center mb-4">
-            <p className="text-base sm:text-lg font-black text-slate-900">
-              «{lesson.arabicLab.sentence}»
-            </p>
-            <span className="inline-block mt-2 text-xs font-extrabold bg-amber-200/70 text-amber-950 px-3 py-0.5 rounded-full">
-              الكلمة المستهدفة: ({lesson.arabicLab.targetWord})
-            </span>
-          </div>
-
-          <p className="font-bold text-sm text-slate-800 mb-3">
-            {lesson.arabicLab.question}
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {lesson.arabicLab.options.map((opt, idx) => {
-              const isChosen = labChoice === idx;
-              const isRight = idx === lesson.arabicLab!.correctIndex;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setLabChoice(idx)}
-                  className={`p-3 rounded-xl border-2 text-right text-xs sm:text-sm font-bold transition ${
-                    labChoice === null
-                      ? "border-slate-200 hover:border-amber-400"
-                      : isRight
-                      ? "border-emerald-500 bg-emerald-50 text-emerald-900"
-                      : isChosen
-                      ? "border-rose-400 bg-rose-50 text-rose-900"
-                      : "border-slate-100 opacity-60"
-                  }`}
-                >
-                  {opt}
-                </button>
-              );
-            })}
-          </div>
-
-          {labChoice !== null && (
-            <div className="mt-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 leading-relaxed">
-              💡 القاعدة الذهبية: {lesson.arabicLab.hint}
+            <div className="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 shadow-sm">
+              <iframe
+                src={embedYoutubeUrl}
+                title={lesson.videoTitle}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
             </div>
-          )}
-        </div>
-      )}
 
-      {/* Step 4C: Second Targeted Exam on this Weak Lesson */}
-      <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-[#d6edc5] border-b-[5px] shadow-sm">
-        <div className="mb-5">
-          <span className="text-xs font-extrabold bg-[#e8f8dc] text-[#368b0b] px-3 py-1 rounded-full">
-            ٣. الامتحان الثاني (تأكيد الفهم ورفع ترتيبك)
-          </span>
-          <h2 className="text-lg sm:text-xl font-black text-slate-900 mt-2">
-            حِل الـ {questions.length} أسئلة دول على «{lesson.title}» عشان تثبت
-            إنك قفلت الثغرة!
-          </h2>
-        </div>
+            <div className="text-left">
+              <a
+                href={directYoutubeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline"
+              >
+                <span>فتح الفيديو في يوتيوب</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
 
-        <div className="space-y-6">
-          {questions.map((q, qIdx) => (
-            <div
-              key={q.id}
-              className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200"
-            >
-              <p className="font-extrabold text-sm sm:text-base text-slate-900 mb-3">
-                {qIdx + 1}. {q.text}
-              </p>
-              <QuestionDiagram type={q.diagram} />
-
-              <div className="space-y-2">
-                {q.options.map((opt, optIdx) => {
-                  const chosen = quizAnswers[q.id] === optIdx;
-                  const isCorrect = q.correctIndex === optIdx;
-
-                  let style =
-                    "border-slate-200 bg-white hover:border-blue-400 text-slate-800";
-                  if (!quizSubmitted && chosen) {
-                    style = "border-[#58cc02] bg-[#f3ffe4] text-[#263528]";
-                  } else if (quizSubmitted && isCorrect) {
-                    style = "border-emerald-500 bg-emerald-50 text-emerald-950";
-                  } else if (quizSubmitted && chosen && !isCorrect) {
-                    style = "border-rose-400 bg-rose-50 text-rose-950";
-                  }
-
-                  return (
-                    <button
-                      key={optIdx}
-                      type="button"
-                      disabled={quizSubmitted}
-                      onClick={() =>
-                        setQuizAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
-                      }
-                      className={`w-full text-right p-3.5 rounded-xl border-2 text-xs sm:text-sm font-bold transition flex items-center justify-between ${style}`}
-                    >
-                      <span>{opt}</span>
-                      {quizSubmitted && isCorrect && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      )}
-                      {quizSubmitted && chosen && !isCorrect && (
-                        <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
+            {/* Crisp Trick Card right under video */}
+            {firstCard && (
+              <div className="space-y-2.5">
+                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+                  <p className="text-xs font-black text-amber-900 flex items-center gap-1.5 mb-1">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>مفتاح الحل في ١٠ ثواني:</span>
+                  </p>
+                  <p className="text-xs font-bold text-slate-800 leading-relaxed">
+                    {firstCard.quickKey}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
+                  <p className="text-xs font-black text-rose-800 flex items-center gap-1.5 mb-1">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>فخ الامتحان المتكرر:</span>
+                  </p>
+                  <p className="text-xs font-bold text-slate-800 leading-relaxed">
+                    {firstCard.examTrap}
+                  </p>
+                </div>
               </div>
+            )}
+          </div>
 
-              {quizSubmitted && (
-                <p className="mt-3 text-xs font-semibold text-slate-700 bg-white p-3 rounded-xl border border-slate-200">
-                  💡 التفسير: {q.explanation}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {!quizSubmitted ? (
           <button
             type="button"
-            disabled={Object.keys(quizAnswers).length < questions.length}
-            onClick={handleQuizSubmit}
-            className="path-cta mt-6 w-full py-4 rounded-2xl font-black text-sm sm:text-base disabled:cursor-not-allowed"
+            onClick={() => setStep("lab")}
+            className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base flex items-center justify-center gap-2 transition"
           >
-            {Object.keys(quizAnswers).length < questions.length
-              ? `جاوب على كل الأسئلة (${Object.keys(quizAnswers).length}/${
-                  questions.length
-                })`
-              : "تصحيح امتحان الإنقاذ وتحديث ترتيبي"}
+            <span>فهمت، يلا أجرب بإيدي</span>
+            <ArrowLeft className="w-5 h-5" />
           </button>
-        ) : (
-          <div className="path-card mt-6 bg-[#f3ffe4] p-6">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-11 h-11 rounded-2xl bg-white text-[#368b0b] flex items-center justify-center shadow-sm">
-                <Trophy className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-lg sm:text-xl font-black text-slate-900">
-                  عاش يا بطل! جبت {quizScore} من {questions.length} في امتحان
-                  الإنقاذ
-                </h3>
-                <p className="text-xs sm:text-sm text-[#368b0b] font-bold">
-                  مستواك في الدرس ده ارتفع لـ{" "}
-                  {Math.round((quizScore / Math.max(1, questions.length)) * 100)}
-                  %.
-                </p>
-              </div>
+        </div>
+      )}
+
+      {/* STEP 2: Interactive PhET Simulation OR Arabic Lab */}
+      {step === "lab" && (
+        <div className="flex-1 flex flex-col justify-between space-y-5">
+          <div className="space-y-4">
+            <div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-black bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">
+                <FlaskConical className="w-3.5 h-3.5" />
+                خطوة ٢: جرّب الفكرة بإيدك
+              </span>
+              <h2 className="text-xl font-black text-slate-900 mt-1.5">
+                {lesson.phetUrl
+                  ? "معمل المحاكاة التفاعلي (PhET)"
+                  : "تطبيق سريع قبل التحدي"}
+              </h2>
             </div>
 
-            <p className="text-sm leading-relaxed text-slate-700">
-              خلصت علاج الدرس. ارجع لمسارك علشان تعرف الخطوة اللي بعدها.
-            </p>
+            {lesson.phetUrl && (
+              <>
+                {lesson.phetTip && (
+                  <div className="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-950 leading-relaxed">
+                    🧪 {lesson.phetTip}
+                  </div>
+                )}
+                <div className="w-full h-[360px] rounded-2xl overflow-hidden bg-slate-900 border border-slate-200">
+                  <iframe
+                    src={lesson.phetUrl}
+                    title={`PhET - ${lesson.title}`}
+                    className="w-full h-full"
+                    allowFullScreen
+                  />
+                </div>
+              </>
+            )}
 
-            <Link
-              href={attemptId ? `/results/${attemptId}` : "/"}
-              className="path-cta mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-black"
-            >
-              كمل مسارك
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            {lesson.arabicLab && (
+              <div className="space-y-3">
+                <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200 text-center">
+                  <p className="text-base font-black text-slate-900">
+                    «{lesson.arabicLab.sentence}»
+                  </p>
+                  <span className="inline-block mt-2 text-xs font-extrabold bg-amber-200 text-amber-950 px-3 py-0.5 rounded-full">
+                    ({lesson.arabicLab.targetWord})
+                  </span>
+                </div>
 
-            <details className="mt-4 rounded-xl border border-[#d6edc5] bg-white/70 px-4 py-3">
-              <summary className="cursor-pointer text-sm font-bold text-slate-600">
-                موارد إضافية للدرس
-              </summary>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Link
-                  href={`/summaries?subject=${lesson.subjectId}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
-                >
-                  <BookOpen className="h-4 w-4" />
-                  ملخصات المادة
-                </Link>
-                {!isPremium && attemptId && (
-                  <Link
-                    href={`/subscribe?attemptId=${attemptId}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
-                  >
-                    <Crown className="h-4 w-4 text-amber-500" />
-                    فتح الخطة كاملة
-                  </Link>
+                <p className="font-extrabold text-sm text-slate-800">
+                  {lesson.arabicLab.question}
+                </p>
+
+                <div className="space-y-2.5">
+                  {lesson.arabicLab.options.map((opt, idx) => {
+                    const isRight = idx === lesson.arabicLab!.correctIndex;
+                    const isChosen = labChoice === idx;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setLabChoice(idx)}
+                        className={`w-full p-3.5 rounded-2xl border-2 border-b-4 text-right text-sm font-bold transition ${
+                          labChoice === null
+                            ? "border-slate-200 bg-white hover:border-amber-400"
+                            : isRight
+                            ? "border-emerald-500 bg-emerald-50 text-emerald-950"
+                            : isChosen
+                            ? "border-rose-400 bg-rose-50 text-rose-950"
+                            : "border-slate-100 opacity-50"
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {labChoice !== null && (
+                  <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-950 leading-relaxed">
+                    💡 {lesson.arabicLab.hint}
+                  </div>
                 )}
               </div>
-            </details>
+            )}
           </div>
-        )}
-      </div>
+
+          <button
+            type="button"
+            onClick={() => setStep("quiz")}
+            className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base flex items-center justify-center gap-2 transition"
+          >
+            <span>جاهز للتحدي ({questions.length} أسئلة)</span>
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+
+      {/* STEP 3: Duolingo One-by-One Instant Feedback Quiz */}
+      {step === "quiz" && currentQ && (
+        <div className="flex-1 flex flex-col justify-between">
+          <div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-black bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full mb-3">
+              <Sparkles className="w-3.5 h-3.5" />
+              تحدي تقفيل الدرس • سؤال {qIdx + 1} من {questions.length}
+            </span>
+
+            <h2 className="text-lg font-black text-slate-900 leading-relaxed mb-3">
+              {currentQ.text}
+            </h2>
+
+            <QuestionDiagram type={currentQ.diagram} />
+
+            <div className="space-y-3 mt-4">
+              {currentQ.options.map((opt, optIdx) => {
+                const isChosen = chosenOpt === optIdx;
+                const isCorrect = currentQ.correctIndex === optIdx;
+
+                let cls =
+                  "border-slate-200 bg-white text-slate-800 hover:border-blue-400";
+                if (chosenOpt !== null && isCorrect) {
+                  cls = "border-emerald-500 bg-emerald-50 text-emerald-950";
+                } else if (chosenOpt !== null && isChosen && !isCorrect) {
+                  cls = "border-rose-500 bg-rose-50 text-rose-950";
+                } else if (chosenOpt !== null) {
+                  cls = "border-slate-100 bg-white text-slate-400 opacity-60";
+                }
+
+                return (
+                  <button
+                    key={optIdx}
+                    type="button"
+                    disabled={chosenOpt !== null}
+                    onClick={() => handleSelectQuizOption(optIdx)}
+                    className={`w-full text-right p-4 rounded-2xl border-2 border-b-4 font-bold text-sm sm:text-base flex items-center justify-between transition ${cls}`}
+                  >
+                    <span>{opt}</span>
+                    {chosenOpt !== null && isCorrect && (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                    )}
+                    {chosenOpt !== null && isChosen && !isCorrect && (
+                      <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Instant Duolingo Bottom Feedback Drawer */}
+          {chosenOpt !== null && (
+            <div
+              className={`mt-6 rounded-3xl p-4 border-2 ${
+                chosenOpt === currentQ.correctIndex
+                  ? "bg-emerald-50 border-emerald-300"
+                  : "bg-rose-50 border-rose-300"
+              }`}
+            >
+              <p
+                className={`font-black text-base mb-1 ${
+                  chosenOpt === currentQ.correctIndex
+                    ? "text-emerald-800"
+                    : "text-rose-800"
+                }`}
+              >
+                {chosenOpt === currentQ.correctIndex
+                  ? "عاش يا بطل! إجابة صح ✅"
+                  : "خلي بالك من الفخ! 💡"}
+              </p>
+              <p className="text-xs font-bold text-slate-700 leading-relaxed mb-4">
+                {currentQ.explanation}
+              </p>
+              <button
+                type="button"
+                onClick={handleNextQuizStep}
+                className={`w-full py-3.5 rounded-2xl border-b-4 active:border-b-0 active:translate-y-0.5 text-white font-black text-base transition ${
+                  chosenOpt === currentQ.correctIndex
+                    ? "bg-emerald-500 hover:bg-emerald-600 border-emerald-700"
+                    : "bg-rose-500 hover:bg-rose-600 border-rose-700"
+                }`}
+              >
+                {qIdx < questions.length - 1 ? "السؤال اللي بعده" : "إنهاء المحطة"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* STEP 4: Duolingo Celebration & Subscription Pull */}
+      {step === "done" && (
+        <div className="flex-1 flex flex-col justify-center text-center py-6 space-y-6">
+          <div className="w-20 h-20 rounded-full bg-amber-400 border-b-4 border-amber-600 text-slate-950 flex items-center justify-center mx-auto shadow-xl">
+            <Trophy className="w-10 h-10" />
+          </div>
+
+          <div>
+            <h2 className="text-2xl font-black text-slate-900">
+              قفّلت المحطة بنجاح! 🎉
+            </h2>
+            <p className="text-base font-extrabold text-emerald-600 mt-1">
+              جبت {correctCount} من {questions.length} ومستواك وترتيبك ارتفعوا!
+            </p>
+          </div>
+
+          <div className="bg-slate-900 text-white rounded-3xl p-5 text-right space-y-4">
+            <p className="text-sm leading-relaxed font-bold text-slate-200">
+              شوفت في ١٠ دقايق بس الدرس بقى سهل إزاي؟{" "}
+              <strong className="text-amber-300">
+                لو اشتركت معانا دلوقتي (بـ ٧٥ ج.م — أقل من تمن حصة درس واحد!)
+              </strong>{" "}
+              هنكمل معاك المحطة التانية والتالتة ونفتحلك كل المذكرات والامتحانات
+              لحد ما تلحق كليتك!
+            </p>
+
+            {isPremium ? (
+              <Link
+                href={backHref}
+                className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 text-white font-black text-base flex items-center justify-center gap-2"
+              >
+                <span>كمّل للمحطة الجاية في خطتك</span>
+                <ArrowLeft className="w-5 h-5" />
+              </Link>
+            ) : (
+              <div className="space-y-2.5">
+                <Link
+                  href={
+                    attemptId
+                      ? `/subscribe?attemptId=${attemptId}`
+                      : "/subscribe"
+                  }
+                  className="w-full py-4 rounded-2xl bg-amber-400 hover:bg-amber-300 border-b-4 border-amber-600 text-slate-950 font-black text-base flex items-center justify-center gap-2 transition"
+                >
+                  <Crown className="w-5 h-5" />
+                  <span>اشترك معانا وافتح المحطة ٢ الآن</span>
+                </Link>
+
+                <Link
+                  href="/rewards"
+                  className="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5"
+                >
+                  <Gift className="w-4 h-4 text-amber-300" />
+                  <span>أو افتح المحطة ٢ مجاناً بدعوة صديق واحد</span>
+                </Link>
+              </div>
+            )}
+          </div>
+
+          <Link
+            href={backHref}
+            className="text-xs font-bold text-slate-500 hover:text-slate-900 underline"
+          >
+            العودة لخريطة خطتي
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
@@ -443,9 +505,7 @@ export default function RemedialPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-12 text-center font-bold text-slate-600">
-          جاري تحميل خطة العلاج...
-        </div>
+        <div className="p-12 text-center font-bold text-slate-500">...</div>
       }
     >
       <RemedialContent />
