@@ -24,6 +24,7 @@ import {
   LineChart,
 } from "lucide-react";
 import RankShareCardModal from "@/components/RankShareCardModal";
+import CollegeForecastCard from "@/components/CollegeForecastCard";
 import { getSubjectMeta } from "@/data/curriculumIndex";
 import { calculateRealRanking } from "@/lib/diagnosticEngine";
 import {
@@ -242,6 +243,14 @@ export default function ResultsDiagnosisPage() {
           </div>
         </div>
       </div>
+
+      {/* 1.5 End-of-Year Score & College Forecast + Motivation */}
+      <CollegeForecastCard
+        score={attempt.score}
+        total={attempt.total}
+        stream={attempt.stream}
+        studentName={attempt.studentName}
+      />
 
       {/* 2. Exact 3 Weakest Lessons Diagnosis Card */}
       <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-rose-200 shadow-sm">

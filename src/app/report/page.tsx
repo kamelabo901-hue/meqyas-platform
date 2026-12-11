@@ -14,6 +14,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { SUBJECTS_META } from "@/data/subjectsMeta";
+import CollegeForecastCard from "@/components/CollegeForecastCard";
 import { calculateRealRanking } from "@/lib/diagnosticEngine";
 import {
   getAdminSettings,
@@ -131,6 +132,20 @@ export default function ProgressReportPage() {
           </span>
         </button>
       </div>
+
+      {/* Overall End-of-Year College Forecast across tested subjects */}
+      {(() => {
+        const totalScore = attempts.reduce((s, a) => s + a.score, 0);
+        const totalPossible = attempts.reduce((s, a) => s + a.total, 0);
+        return (
+          <CollegeForecastCard
+            score={totalScore}
+            total={totalPossible}
+            stream={student?.stream || attempts[0].stream}
+            studentName={student?.name || attempts[0].studentName}
+          />
+        );
+      })()}
 
       {/* Subject-by-Subject Radar Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
