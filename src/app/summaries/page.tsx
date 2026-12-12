@@ -79,7 +79,7 @@ function SummariesView() {
             className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm shrink-0 shadow-lg transition"
           >
             <Crown className="w-4 h-4 text-amber-400" />
-            <span>فتح الـ ٣٠ درس كاملين (VIP)</span>
+            <span>فتح الـ ٤٠ درس كاملين (VIP)</span>
           </Link>
         )}
       </div>
@@ -161,10 +161,12 @@ function SummariesView() {
                       <Video className="w-4 h-4" />
                       <span>
                         {isVideoOpen
-                          ? "إخفاء فيديو الشرح"
-                          : `تشغيل فيديو المستر (${formatSeconds(
+                          ? "إخفاء مقطع الإنقاذ"
+                          : `تشغيل مقطع الإنقاذ (${formatSeconds(
                               lesson.startSeconds
-                            )} - ${formatSeconds(lesson.endSeconds)})`}
+                            )} - ${formatSeconds(
+                              Math.min(lesson.endSeconds, lesson.startSeconds + 240)
+                            )})`}
                       </span>
                     </button>
 

@@ -330,9 +330,9 @@ function HomeContent() {
                   >
                     <span className="font-extrabold">{item.name}</span>
                     {!item.available ? (
-                      <span className="flex items-center gap-1 text-xs font-bold">
-                        <Lock className="h-3.5 w-3.5" />
-                        قريباً
+                      <span className="flex items-center gap-1 text-[11px] font-bold bg-slate-100 text-slate-500 px-2.5 py-0.5 rounded-full">
+                        <Lock className="h-3 w-3" />
+                        {item.chapterBadge}
                       </span>
                     ) : active ? (
                       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#58cc02] text-white" aria-label="محدد">

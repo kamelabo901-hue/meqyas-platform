@@ -27,6 +27,7 @@ import {
 } from "@/lib/platformStore";
 import { Lesson, Question } from "@/types/platform";
 import QuestionDiagram from "@/components/QuestionDiagram";
+import MathOptionText from "@/components/MathOptionText";
 import {
   awardXp,
   getStudentRankTitle,
@@ -58,6 +59,11 @@ function RemedialContent() {
   // Duolingo Step-by-Step Station State
   const [step, setStep] = useState<StationStep>("video");
   const [labChoice, setLabChoice] = useState<number | null>(null);
+  const [phetLoaded, setPhetLoaded] = useState(false);
+  // Instant Native Wire Lab Sliders (for phys-l1 zero-wait visual intuition!)
+  const [wireLengthMult, setWireLengthMult] = useState(1);
+  const [wireRadiusMult, setWireRadiusMult] = useState(1);
+  const [wireStretchedMode, setWireStretchedMode] = useState(false);
 
   // Duolingo One-by-One Instant Feedback Quiz State
   const [qIdx, setQIdx] = useState(0);
@@ -80,6 +86,7 @@ function RemedialContent() {
       setQuestions(allRemedial.slice(0, 5));
     }
     setShowShortVideo(false);
+    setPhetLoaded(false);
     setIsPremium(getCurrentStudent()?.isPremium ?? false);
   }, [lessonId]);
 
@@ -273,7 +280,10 @@ function RemedialContent() {
                 <QuestionDiagram type={workedExample.diagram} />
                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
                   <p className="font-black text-emerald-800">
-                    ✓ الإجابة الصحيحة: {workedExample.options[workedExample.correctIndex]}
+                    ✓ الإجابة الصحيحة:{" "}
+                    <MathOptionText
+                      text={workedExample.options[workedExample.correctIndex]}
+                    />
                   </p>
                   <p className="font-bold text-slate-700 leading-relaxed">
                     💡 طريقة الحل: {workedExample.explanation}
@@ -341,10 +351,20 @@ function RemedialContent() {
 
           <button
             type="button"
-            onClick={() => setStep("lab")}
+            onClick={() => {
+              if (lesson.phetUrl || lesson.arabicLab) {
+                setStep("lab");
+              } else {
+                setStep("quiz");
+              }
+            }}
             className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base flex items-center justify-center gap-2 transition"
           >
-            <span>فهمت الخلاصة، يلا أجرب بإيدي</span>
+            <span>
+              {lesson.phetUrl || lesson.arabicLab
+                ? "فهمت الخلاصة، يلا أجرب بإيدي"
+                : `جاهز للتحدي (${questions.length} أسئلة)`}
+            </span>
             <ArrowLeft className="w-5 h-5" />
           </button>
         </div>
@@ -373,13 +393,142 @@ function RemedialContent() {
                     🧪 {lesson.phetTip}
                   </div>
                 )}
-                <div className="w-full h-[360px] rounded-2xl overflow-hidden bg-slate-900 border border-slate-200">
+
+                {/* Instant Native Interactive Wire Simulator for Physics L1 (0ms load even on slow data!) */}
+                {lesson.id === "phys-l1" && (() => {
+                  const rMult = wireStretchedMode
+                    ? 1 / Math.sqrt(wireLengthMult)
+                    : wireRadiusMult;
+                  const resFactor = wireStretchedMode
+                    ? wireLengthMult * wireLengthMult
+                    : wireLengthMult / (wireRadiusMult * wireRadiusMult);
+                  const resDisplay =
+                    Math.abs(resFactor - Math.round(resFactor)) < 0.01
+                      ? `${Math.round(resFactor)} R`
+                      : `${resFactor.toFixed(2)} R`;
+
+                  return (
+                    <div className="p-4 rounded-2xl bg-white border-2 border-blue-200 space-y-3 shadow-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-blue-900">
+                          ⚡ محاكي السلك الفوري (R = ρ·L / πr²)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setWireStretchedMode((v) => !v)}
+                          className={`text-[11px] font-black px-2.5 py-1 rounded-full border transition ${
+                            wireStretchedMode
+                              ? "bg-rose-600 text-white border-rose-600"
+                              : "bg-slate-100 text-slate-700 border-slate-200"
+                          }`}
+                        >
+                          {wireStretchedMode
+                            ? "وضع: سُحب السلك (ثبوت الحجم) ✓"
+                            : "جرب وضع (سُحب السلك)"}
+                        </button>
+                      </div>
+
+                      {/* Visual Dynamic Copper Wire */}
+                      <div className="h-20 rounded-xl bg-slate-900 flex items-center justify-center px-4 overflow-hidden">
+                        <div
+                          className="rounded-full bg-gradient-to-b from-amber-300 via-orange-500 to-amber-700 transition-all duration-200 shadow-lg"
+                          style={{
+                            width: `${Math.min(100, Math.max(22, wireLengthMult * 33))}%`,
+                            height: `${Math.min(54, Math.max(8, rMult * 22))}px`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <label className="block font-extrabold text-slate-700 mb-1">
+                            الطول (L): {wireLengthMult}×
+                          </label>
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={3}
+                            step={0.5}
+                            value={wireLengthMult}
+                            onChange={(e) =>
+                              setWireLengthMult(Number(e.target.value))
+                            }
+                            className="w-full accent-blue-600"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-extrabold text-slate-700 mb-1">
+                            نصف القطر (r):{" "}
+                            {wireStretchedMode
+                              ? `${rMult.toFixed(2)}× (تلقائي)`
+                              : `${wireRadiusMult}×`}
+                          </label>
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={2}
+                            step={0.5}
+                            disabled={wireStretchedMode}
+                            value={wireRadiusMult}
+                            onChange={(e) =>
+                              setWireRadiusMult(Number(e.target.value))
+                            }
+                            className="w-full accent-emerald-600 disabled:opacity-40"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between bg-blue-50 px-3 py-2 rounded-xl text-xs font-black text-blue-950">
+                        <span>المقاومة الجديدة للسلك:</span>
+                        <span className="text-base text-blue-700" dir="ltr">
+                          {resDisplay}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="relative w-full h-[380px] rounded-2xl overflow-hidden bg-slate-900 border-2 border-slate-200">
+                  {!phetLoaded && (
+                    <div className="absolute inset-0 z-10 bg-slate-900 text-white flex flex-col items-center justify-center p-6 text-center space-y-3">
+                      <div className="w-9 h-9 rounded-full border-4 border-indigo-400 border-t-transparent animate-spin" />
+                      <p className="text-xs sm:text-sm font-black">
+                        جاري تشغيل معمل المحاكاة التفاعلي (PhET)...
+                      </p>
+                      <p className="text-[11px] text-slate-400 max-w-xs">
+                        بيفتح في ثواني باللغة العربية — ولو النت بطيء تقدر تفتحه في شاشة كاملة أو تكمل للتحدي تحت.
+                      </p>
+                      <a
+                        href={lesson.phetUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black transition"
+                      >
+                        <span>فتح المحاكاة في شاشة كاملة</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  )}
                   <iframe
                     src={lesson.phetUrl}
                     title={`PhET - ${lesson.title}`}
-                    className="w-full h-full"
+                    onLoad={() => setPhetLoaded(true)}
+                    className="w-full h-full border-0"
+                    allow="fullscreen"
                     allowFullScreen
                   />
+                </div>
+
+                <div className="flex justify-end">
+                  <a
+                    href={lesson.phetUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-extrabold text-indigo-700 hover:underline"
+                  >
+                    <span>تكبير المعمل في نافذة مستقلة</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
                 </div>
               </>
             )}
@@ -489,7 +638,9 @@ function RemedialContent() {
                     onClick={() => handleSelectQuizOption(optIdx)}
                     className={`w-full text-right p-4 rounded-2xl border-2 border-b-4 font-bold text-sm sm:text-base flex items-center justify-between transition ${cls}`}
                   >
-                    <span>{opt}</span>
+                    <span>
+                      <MathOptionText text={opt} />
+                    </span>
                     {chosenOpt !== null && isCorrect && (
                       <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                     )}

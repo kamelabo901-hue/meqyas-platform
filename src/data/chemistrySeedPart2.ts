@@ -12,8 +12,8 @@ export const CHEMISTRY_LESSONS_PART2: Lesson[] = [
     youtubeId: "BwzjLvoOYwc",
     startSeconds: 180,
     endSeconds: 1080,
-    phetUrl: "https://phet.colorado.edu/sims/html/reversible-reactions/latest/reversible-reactions_all.html?locale=ar",
-    phetTip: "ارفَع درجة الحرارة وغير حاجز التنشيط في التفاعل الانعكاسي وشوف إزاي جزيئات المتفاعلات والنواتج بتوصل لحالة الاتزان الديناميكي!",
+    phetUrl: "https://phet.colorado.edu/sims/html/gas-properties/latest/gas-properties_ar.html",
+    phetTip: "صغّر حجم الإناء لزيادة الضغط وارفع الحرارة وشوف أثرهم على تصادمات جزيئات الغاز (نفس مبدأ قاعدة لوشاتيليه)!",
     summaryCards: [
       {
         id: "chem-l6-s1",
@@ -35,7 +35,7 @@ export const CHEMISTRY_LESSONS_PART2: Lesson[] = [
     youtubeId: "4cBbXYcZKYw",
     startSeconds: 120,
     endSeconds: 900,
-    phetUrl: "https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_ar.html",
     phetTip: "خفف المحلول الحمضي أو القاعدي بالماء في مقياس pH وشوف إزاي قيمة pH بتقترب من 7 بتغير تركيز أيون الهيدرونيوم!",
     summaryCards: [
       {
@@ -58,7 +58,7 @@ export const CHEMISTRY_LESSONS_PART2: Lesson[] = [
     youtubeId: "4cBbXYcZKYw",
     startSeconds: 950,
     endSeconds: 1800,
-    phetUrl: "https://phet.colorado.edu/sims/html/build-an-atom/latest/build-an-atom_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/build-an-atom/latest/build-an-atom_ar.html",
     phetTip: "تتبع فقد واكتساب الإلكترونات بين الأنود (أكسدة دائماً) والكاثود (اختزال دائماً)!",
     summaryCards: [
       {
@@ -81,7 +81,7 @@ export const CHEMISTRY_LESSONS_PART2: Lesson[] = [
     youtubeId: "LMeB4zDrr8w",
     startSeconds: 180,
     endSeconds: 1080,
-    phetUrl: "https://phet.colorado.edu/sims/html/molecule-shapes/latest/molecule-shapes_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/molecule-shapes/latest/molecule-shapes_ar.html",
     phetTip: "ابني روابط أحادية وثنائية وثلاثية حول ذرة الكربون وشوف تغير الزوايا الهندسية بين 109.5° و 120° و 180°!",
     summaryCards: [
       {
@@ -104,7 +104,7 @@ export const CHEMISTRY_LESSONS_PART2: Lesson[] = [
     youtubeId: "tE91p_Qvhmg",
     startSeconds: 180,
     endSeconds: 1140,
-    phetUrl: "https://phet.colorado.edu/sims/html/molecule-shapes/latest/molecule-shapes_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/molecule-shapes/latest/molecule-shapes_ar.html",
     phetTip: "قارن بين المجموعات الوظيفية الفعالة (-OH و -COOH و -COO-) وتأثيرها على خواص المركب العضوي!",
     summaryCards: [
       {
@@ -193,7 +193,7 @@ export const CHEMISTRY_QUESTIONS_PART2: Question[] = [
     phase: "remedial",
     difficulty: "medium",
     text: "إذا كان ثابت الاتزان للتفاعل A ⇌ B يساوي 4، فإن ثابت الاتزان للتفاعل العكسي B ⇌ A عند نفس الحرارة يساوي...",
-    options: ["4", "-4", "0.25 (أي 1/4)", "16"],
+    options: ["4", "-4", "رُبع (0.25)", "16"],
     correctIndex: 2,
     explanation: "عند عكس معادلة التفاعل يكون ثابت الاتزان الجديد مقلوب الثابت الأول: Kc' = 1 / 4 = 0.25.",
   },

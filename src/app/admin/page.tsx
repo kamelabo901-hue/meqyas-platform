@@ -1072,7 +1072,7 @@ export default function AdminDashboardPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                عنوان انستاباي (InstaPay IPA)
+                رابط أو عنوان انستاباي (InstaPay Link / IPA)
               </label>
               <input
                 type="text"
@@ -1080,6 +1080,24 @@ export default function AdminDashboardPage() {
                 value={settings.instapayAddress}
                 onChange={(e) =>
                   setSettings({ ...settings, instapayAddress: e.target.value })
+                }
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                رقم واتساب الدعم الفني والتفعيل السريع
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={settings.supportWhatsapp || "01033667940"}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    supportWhatsapp: e.target.value,
+                  })
                 }
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold"
               />

@@ -84,3 +84,10 @@ alter table public.referrals enable row level security;
 alter table public.exam_attempts enable row level security;
 alter table public.payment_requests enable row level security;
 alter table public.platform_config enable row level security;
+
+-- منح صلاحيات القراءة والكتابة الكاملة لمفتاح السيرفر السري (service_role)
+grant usage on schema public to postgres, anon, authenticated, service_role;
+grant all privileges on all tables in schema public to postgres, service_role;
+grant all privileges on all sequences in schema public to postgres, service_role;
+alter default privileges in schema public grant all on tables to postgres, service_role;
+alter default privileges in schema public grant all on sequences to postgres, service_role;

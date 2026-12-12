@@ -12,7 +12,7 @@ export const CHEMISTRY_LESSONS: Lesson[] = [
     youtubeId: "fv0M6gOoLOg",
     startSeconds: 180,
     endSeconds: 900,
-    phetUrl: "https://phet.colorado.edu/sims/html/build-an-atom/latest/build-an-atom_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/build-an-atom/latest/build-an-atom_ar.html",
     phetTip: "جرّب بناء الذرات والأيونات وشوف إزاي فقد الإلكترونات بيغير الشحنة الموجبة (حالة التأكسد)!",
     summaryCards: [
       {
@@ -42,7 +42,7 @@ export const CHEMISTRY_LESSONS: Lesson[] = [
     youtubeId: "vOlA4A8S1Xo",
     startSeconds: 150,
     endSeconds: 840,
-    phetUrl: "https://phet.colorado.edu/sims/html/reactants-products-and-leftovers/latest/reactants-products-and-leftovers_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/reactants-products-and-leftovers/latest/reactants-products-and-leftovers_ar.html",
     phetTip: "راقب المتفاعلات والنواتج قبل وبعد التفاعل مع ثبات العامل الحفاز!",
     summaryCards: [
       {
@@ -72,7 +72,7 @@ export const CHEMISTRY_LESSONS: Lesson[] = [
     youtubeId: "82UrWyki2lU",
     startSeconds: 30,
     endSeconds: 270,
-    phetUrl: "https://phet.colorado.edu/sims/html/balancing-chemical-equations/latest/balancing-chemical-equations_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/balancing-chemical-equations/latest/balancing-chemical-equations_ar.html",
     phetTip: "اتدرب على وزن معادلات الأكسدة والاختزال بنفس مبدأ حفظ الذرات في أفران الاختزال!",
     summaryCards: [
       {
@@ -102,7 +102,7 @@ export const CHEMISTRY_LESSONS: Lesson[] = [
     youtubeId: "XhurYGNdv8E",
     startSeconds: 120,
     endSeconds: 900,
-    phetUrl: "https://phet.colorado.edu/sims/html/balancing-chemical-equations/latest/balancing-chemical-equations_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/balancing-chemical-equations/latest/balancing-chemical-equations_ar.html",
     phetTip: "لاحظ نسبة المعاملات عند وزن المعادلات الكيميائية للتأكد من نواتج الأكسدة والاختزال!",
     summaryCards: [
       {
@@ -132,7 +132,7 @@ export const CHEMISTRY_LESSONS: Lesson[] = [
     youtubeId: "rxhHejYCoio",
     startSeconds: 120,
     endSeconds: 860,
-    phetUrl: "https://phet.colorado.edu/sims/html/reactants-products-and-leftovers/latest/reactants-products-and-leftovers_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/reactants-products-and-leftovers/latest/reactants-products-and-leftovers_ar.html",
     phetTip: "شوف إزاي المادة المحددة للتفاعل ونسب المولات في المعايرة بتحدد نقطة التعادل بدقة!",
     summaryCards: [
       {

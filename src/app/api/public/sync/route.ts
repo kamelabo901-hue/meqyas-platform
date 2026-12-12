@@ -4,6 +4,7 @@ import {
   dbCreatePaymentRequest,
   dbGetAllAttempts,
   dbGetDuelSnapshot,
+  dbGetFullAttemptById,
   dbGetPublicConfig,
   dbGetStudentReferralStats,
   dbRecordReferralIfEligible,
@@ -17,8 +18,16 @@ import {
   StudentProfile,
 } from "@/types/platform";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
+  const fullAttemptId = searchParams.get("fullAttemptId") || "";
+  if (fullAttemptId) {
+    const attempt = await dbGetFullAttemptById(fullAttemptId);
+    return NextResponse.json({ attempt });
+  }
+
   const duelAttemptId = searchParams.get("duelAttemptId") || "";
   if (duelAttemptId) {
     const duel = await dbGetDuelSnapshot(duelAttemptId);

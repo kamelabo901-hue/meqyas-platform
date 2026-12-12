@@ -24,6 +24,7 @@ import { getSubjectMeta } from "@/data/curriculumIndex";
 import { calculateRealRanking } from "@/lib/diagnosticEngine";
 import { predictEndOfYearOutcome } from "@/lib/collegePredictor";
 import {
+  fetchFullAttemptById,
   generateReferralCode,
   getAdminSettings,
   getAllAttempts,
@@ -34,12 +35,14 @@ import {
 } from "@/lib/platformStore";
 import { ExamAttempt, StudentProfile } from "@/types/platform";
 import RankShareCardModal from "@/components/RankShareCardModal";
+import MathOptionText from "@/components/MathOptionText";
 
 export default function ResultsDiagnosisPage() {
   const params = useParams<{ attemptId: string }>();
   const attemptId = params.attemptId;
 
   const [attempt, setAttempt] = useState<ExamAttempt | null>(null);
+  const [loading, setLoading] = useState(true);
   const [student, setStudent] = useState<StudentProfile | null>(null);
   const [allAttempts, setAllAttempts] = useState<ExamAttempt[]>([]);
   const [useBenchmark, setUseBenchmark] = useState(true);
@@ -48,10 +51,28 @@ export default function ResultsDiagnosisPage() {
   const [showImageCard, setShowImageCard] = useState(false);
 
   useEffect(() => {
-    setAttempt(getAttemptById(attemptId));
+    let cancelled = false;
     setStudent(getCurrentStudent());
     setAllAttempts(getAllAttempts());
     setUseBenchmark(getAdminSettings().useBenchmarkCohort);
+
+    const local = getAttemptById(attemptId);
+    if (local) {
+      setAttempt(local);
+      setLoading(false);
+    } else {
+      setLoading(true);
+      fetchFullAttemptById(attemptId).then((cloudAttempt) => {
+        if (cancelled) return;
+        setAttempt(cloudAttempt);
+        setAllAttempts(getAllAttempts());
+        setLoading(false);
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [attemptId]);
 
   const ranking = useMemo(() => {
@@ -65,6 +86,61 @@ export default function ResultsDiagnosisPage() {
       useBenchmarkCohort: useBenchmark,
     });
   }, [allAttempts, attempt, useBenchmark]);
+
+  // Build real dynamic Top-3 Governorate Podium merging actual cloud/local attempts!
+  // IMPORTANT: Kept unconditionally before early returns so hook count never changes across renders.
+  const govTopThree = useMemo(() => {
+    if (!attempt) return [];
+    const realGov = allAttempts.filter(
+      (a) =>
+        a.governorate === attempt.governorate &&
+        a.subjectId === attempt.subjectId
+    );
+    const bestByStudent = new Map<
+      string,
+      { name: string; score: number; total: number; isMe: boolean }
+    >();
+    for (const a of realGov) {
+      const key = (a.studentId || a.studentName).trim();
+      const isMe =
+        a.id === attempt.id ||
+        (Boolean(attempt.studentId) && a.studentId === attempt.studentId);
+      const prev = bestByStudent.get(key);
+      if (!prev || a.score > prev.score) {
+        bestByStudent.set(key, {
+          name: a.studentName,
+          score: a.score,
+          total: a.total || 20,
+          isMe,
+        });
+      }
+    }
+    const entries = Array.from(bestByStudent.values());
+    const fallbackSeeds = [
+      { name: "يوسف م.", score: 19, total: 20, isMe: false },
+      { name: "مريم أ.", score: 18, total: 20, isMe: false },
+      { name: "عمر خ.", score: 18, total: 20, isMe: false },
+    ];
+    for (const seed of fallbackSeeds) {
+      if (entries.length >= 4) break;
+      if (!entries.some((e) => e.name === seed.name)) {
+        entries.push(seed);
+      }
+    }
+    entries.sort((a, b) => b.score - a.score);
+    return entries.slice(0, 3);
+  }, [allAttempts, attempt]);
+
+  if (loading) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-3">
+        <div className="w-10 h-10 rounded-full border-4 border-emerald-500 border-t-transparent animate-spin mx-auto" />
+        <p className="font-black text-slate-800 text-base">
+          بنجهزلك نتيجتك وترتيبك في محافظتك...
+        </p>
+      </div>
+    );
+  }
 
   if (!attempt || !ranking) {
     return (
@@ -113,46 +189,6 @@ export default function ResultsDiagnosisPage() {
         .map((id) => allSubjectPool.find((q) => q.id === id))
         .filter((q): q is NonNullable<typeof q> => Boolean(q))
     : allSubjectPool.filter((q) => q.phase === "diagnostic").slice(0, 20);
-
-  // Build real dynamic Top-3 Governorate Podium merging actual cloud/local attempts!
-  const govTopThree = useMemo(() => {
-    const realGov = allAttempts.filter(
-      (a) =>
-        a.governorate === attempt.governorate &&
-        a.subjectId === attempt.subjectId
-    );
-    const bestByStudent = new Map<
-      string,
-      { name: string; score: number; total: number; isMe: boolean }
-    >();
-    for (const a of realGov) {
-      const key = (a.studentId || a.studentName).trim();
-      const isMe = a.id === attempt.id || (Boolean(attempt.studentId) && a.studentId === attempt.studentId);
-      const prev = bestByStudent.get(key);
-      if (!prev || a.score > prev.score) {
-        bestByStudent.set(key, {
-          name: a.studentName,
-          score: a.score,
-          total: a.total || 20,
-          isMe,
-        });
-      }
-    }
-    const entries = Array.from(bestByStudent.values());
-    const fallbackSeeds = [
-      { name: "يوسف م.", score: 19, total: 20, isMe: false },
-      { name: "مريم أ.", score: 18, total: 20, isMe: false },
-      { name: "عمر خ.", score: 18, total: 20, isMe: false },
-    ];
-    for (const seed of fallbackSeeds) {
-      if (entries.length >= 4) break;
-      if (!entries.some((e) => e.name === seed.name)) {
-        entries.push(seed);
-      }
-    }
-    entries.sort((a, b) => b.score - a.score);
-    return entries.slice(0, 3);
-  }, [allAttempts, attempt.governorate, attempt.id, attempt.studentId, attempt.subjectId]);
 
   const handleShareChallenge = async () => {
     const origin =
@@ -390,7 +426,7 @@ export default function ResultsDiagnosisPage() {
                         className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-blue-700 border-b-4 border-slate-950 text-white font-black text-xs flex items-center justify-center gap-1.5 transition"
                       >
                         <Crown className="w-3.5 h-3.5 text-amber-400" />
-                        <span>عرض أول ٥٠٠٠ مشترك: افتح الكل بـ ٧٥ ج</span>
+                        <span>اشترك VIP وافتح كل المحطات والمذكرات (٧٥ ج)</span>
                       </Link>
                       <Link
                         href="/rewards"
@@ -584,13 +620,15 @@ export default function ResultsDiagnosisPage() {
                       {!isCorrect && (
                         <p className="text-rose-600 font-bold">
                           إجابتك:{" "}
-                          {studentAns !== undefined
-                            ? q.options[studentAns]
-                            : "لم تُجب"}
+                          {studentAns !== undefined ? (
+                            <MathOptionText text={q.options[studentAns]} />
+                          ) : (
+                            "لم تُجب"
+                          )}
                         </p>
                       )}
                       <p className="text-emerald-700 font-extrabold">
-                        الصح: {q.options[q.correctIndex]}
+                        الصح: <MathOptionText text={q.options[q.correctIndex]} />
                       </p>
                       <p className="text-slate-600 bg-slate-50 p-2 rounded-lg">
                         💡 {q.explanation}

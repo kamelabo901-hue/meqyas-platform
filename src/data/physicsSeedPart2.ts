@@ -12,7 +12,7 @@ export const PHYSICS_LESSONS_PART2: Lesson[] = [
     youtubeId: "ztpzHVejufQ",
     startSeconds: 600,
     endSeconds: 1500,
-    phetUrl: "https://phet.colorado.edu/sims/html/faradays-electromagnetic-lab/latest/faradays-electromagnetic-lab_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/faradays-electromagnetic-lab/latest/faradays-electromagnetic-lab_ar.html",
     phetTip: "جرّب تقريب المغناطيس والبوصلة من الملف وشوف اتجاه المجال المغناطيسي والقوى المتبادلة!",
     summaryCards: [
       {
@@ -35,7 +35,7 @@ export const PHYSICS_LESSONS_PART2: Lesson[] = [
     youtubeId: "c9SMxKNgrKk",
     startSeconds: 180,
     endSeconds: 1020,
-    phetUrl: "https://phet.colorado.edu/sims/html/faradays-electromagnetic-lab/latest/faradays-electromagnetic-lab_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/faradays-electromagnetic-lab/latest/faradays-electromagnetic-lab_ar.html",
     phetTip: "حرّك المغناطيس داخل وخارج الملف في معمل فاراداي ولاحظ إزاي اتجاه التيار المستحث بيعاكس حركتك (قاعدة لينز)!",
     summaryCards: [
       {
@@ -58,7 +58,7 @@ export const PHYSICS_LESSONS_PART2: Lesson[] = [
     youtubeId: "Tp0Lh4Xhy0o",
     startSeconds: 180,
     endSeconds: 1080,
-    phetUrl: "https://phet.colorado.edu/sims/html/faradays-electromagnetic-lab/latest/faradays-electromagnetic-lab_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/faradays-electromagnetic-lab/latest/faradays-electromagnetic-lab_ar.html",
     phetTip: "افتح تبويب (المولد Generator) في محاكاة فاراداي وشغل صنبور الماء وشوف موجة التيار المتردد مع سرعة الدوران!",
     summaryCards: [
       {
@@ -81,7 +81,7 @@ export const PHYSICS_LESSONS_PART2: Lesson[] = [
     youtubeId: "yt0UYJVMZxc",
     startSeconds: 120,
     endSeconds: 960,
-    phetUrl: "https://phet.colorado.edu/sims/html/circuit-construction-kit-ac/latest/circuit-construction-kit-ac_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/circuit-construction-kit-ac/latest/circuit-construction-kit-ac_ar.html",
     phetTip: "ركّب مصدر متردد AC مع ملف حث ومكثف ومقاومة وشوف تغير التيار لما تغير تردد المصدر!",
     summaryCards: [
       {
@@ -104,7 +104,7 @@ export const PHYSICS_LESSONS_PART2: Lesson[] = [
     youtubeId: "IxHPqaEiIuA",
     startSeconds: 180,
     endSeconds: 1020,
-    phetUrl: "https://phet.colorado.edu/sims/html/blackbody-spectrum/latest/blackbody-spectrum_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/blackbody-spectrum/latest/blackbody-spectrum_ar.html",
     phetTip: "غيّر درجة حرارة النجم في منحنى بلانك وشوف إزاي قمة الطول الموجي المصاحب لأقصى شدة إشعاع بتنزاح للطول الموجي الأقصر (قانون فين)!",
     summaryCards: [
       {
@@ -148,8 +148,13 @@ export const PHYSICS_QUESTIONS_PART2: Question[] = [
     lessonId: "phys-l6",
     phase: "diagnostic",
     difficulty: "medium",
-    text: "جلفانومتر مقاومة ملفه R_g، ما قيمة مجزئ التيار اللازم لإنقاص حساسيته إلى الخُمس (1/5)؟",
-    options: ["R_g / 5", "R_g / 4", "4 R_g", "5 R_g"],
+    text: "جلفانومتر مقاومة ملفه R_g، ما قيمة مجزئ التيار اللازم لإنقاص حساسيته إلى الخُمس؟",
+    options: [
+      "خُمس مقاومة الجلفانو (Rg ÷ 5)",
+      "رُبع مقاومة الجلفانو (Rg ÷ 4)",
+      "أربعة أمثال مقاومته (4 Rg)",
+      "خمسة أمثال مقاومته (5 Rg)",
+    ],
     correctIndex: 1,
     explanation: "حساسية الأميتر I_g / I = R_s / (R_s + R_g) = 1 / 5 -> 5 R_s = R_s + R_g -> R_s = R_g / 4.",
   },
@@ -318,7 +323,12 @@ export const PHYSICS_QUESTIONS_PART2: Question[] = [
     phase: "diagnostic",
     difficulty: "trap",
     text: "متوسط القوة الدافعة المستحثة في ملف الدينامو خلال نصف دورة بدءاً من الوضع الموازي للمجال يساوي...",
-    options: ["(2 / π) EMF_max", "صفر", "EMF_max", "0.707 EMF_max"],
+    options: [
+      "ضعف العظمى مقسوماً على π (2 EMF_max ÷ π)",
+      "صفر",
+      "القيمة العظمى (EMF_max)",
+      "القيمة الفعالة (0.707 EMF_max)",
+    ],
     correctIndex: 1,
     explanation: "بدءاً من الوضع الموازي (وضع القيمة العظمى): في الربع الأول تكون موجبة وفي الربع الثاني سالبة بنفس المقدار فيكون المتوسط خلال نصف دورة = صفراً!",
   },
@@ -373,7 +383,12 @@ export const PHYSICS_QUESTIONS_PART2: Question[] = [
     phase: "remedial",
     difficulty: "medium",
     text: "النسبة بين متوسط ق.د.ك خلال ربع دورة ومتوسط ق.د.ك خلال نصف دورة من الوضع العمودي تساوي...",
-    options: ["1 / 2", "2 / 1", "1 / 1", "1 / 4"],
+    options: [
+      "نصف (1 على 2)",
+      "ضعف (2 على 1)",
+      "تساوي الواحد الصحيح (1 إلى 1)",
+      "رُبع (1 على 4)",
+    ],
     correctIndex: 2,
     explanation: "في نصف الدورة من العمودي تضاعف التغير في الفيض (2BA) وتضاعف الزمن أيضاً (2Δt)، فتظل النسبة واحدة = 1 / 1!",
   },

@@ -39,7 +39,12 @@ import {
   SubjectId,
 } from "@/types/platform";
 import QuestionDiagram from "@/components/QuestionDiagram";
+import MathOptionText from "@/components/MathOptionText";
 import { awardXp, playCelebrationSound } from "@/lib/gamification";
+import {
+  isValidEgyptianMobile,
+  normalizeEgyptianPhone,
+} from "@/lib/phoneUtils";
 
 function ExamRunner() {
   const params = useParams<{ subjectId: string }>();
@@ -68,6 +73,7 @@ function ExamRunner() {
   const [studentName, setStudentName] = useState("");
   const [studentPhone, setStudentPhone] = useState("");
   const [gateError, setGateError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
   const startTimeRef = useRef<number>(Date.now());
   const autoSubmittedRef = useRef<boolean>(false);
   const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -110,65 +116,72 @@ function ExamRunner() {
   }, [duelParamId, scope, subjectId]);
 
   const finalizeAndSaveAttempt = useCallback(
-    (name: string, phone: string) => {
-      const existing = getCurrentStudent();
-      const studentId = existing?.id || `stu-${Date.now()}`;
-      const profile = {
-        id: studentId,
-        name: name.trim() || "طالب مِقياس",
-        email: existing?.email || `${studentId}@meqyas.local`,
-        phone: phone.trim(),
-        governorate,
-        stream,
-        isPremium: existing?.isPremium || false,
-        referralCode:
-          existing?.referralCode || generateReferralCode(studentId),
-        referredBy:
-          existing?.referredBy || getIncomingReferralCode() || undefined,
-        successfulReferrals: existing?.successfulReferrals || 0,
-        vipExpiresAt: existing?.vipExpiresAt,
-        createdAt: existing?.createdAt || new Date().toISOString(),
-      };
-      saveCurrentStudent(profile);
+    async (name: string, phone: string) => {
+      if (isSaving) return;
+      setIsSaving(true);
+      try {
+        const cleanPhone = normalizeEgyptianPhone(phone) || phone.trim();
+        const existing = getCurrentStudent();
+        const studentId = existing?.id || `stu-${Date.now()}`;
+        const profile = {
+          id: studentId,
+          name: name.trim() || "طالب مِقياس",
+          email: existing?.email || `${studentId}@meqyas.local`,
+          phone: cleanPhone,
+          governorate,
+          stream,
+          isPremium: existing?.isPremium || false,
+          referralCode:
+            existing?.referralCode || generateReferralCode(studentId),
+          referredBy:
+            existing?.referredBy || getIncomingReferralCode() || undefined,
+          successfulReferrals: existing?.successfulReferrals || 0,
+          vipExpiresAt: existing?.vipExpiresAt,
+          createdAt: existing?.createdAt || new Date().toISOString(),
+        };
+        saveCurrentStudent(profile);
 
-      const lessons = getAllLessons(subjectId);
-      const evaluation = evaluateDiagnosticExam({
-        subjectId,
-        questions,
-        lessons,
-        answers,
-      });
+        const lessons = getAllLessons(subjectId);
+        const evaluation = evaluateDiagnosticExam({
+          subjectId,
+          questions,
+          lessons,
+          answers,
+        });
 
-      const elapsedSeconds = Math.min(
-        15 * 60,
-        Math.max(10, Math.round((Date.now() - startTimeRef.current) / 1000))
-      );
+        const elapsedSeconds = Math.min(
+          15 * 60,
+          Math.max(10, Math.round((Date.now() - startTimeRef.current) / 1000))
+        );
 
-      const attemptId = `att-${Date.now()}`;
-      const attempt: ExamAttempt = {
-        id: attemptId,
-        studentId: profile.id,
-        studentName: profile.name,
-        governorate,
-        stream,
-        subjectId,
-        score: evaluation.score,
-        total: evaluation.total,
-        timeTakenSeconds: elapsedSeconds,
-        questionIds: questions.map((q) => q.id),
-        duelAgainst: duelSnap || undefined,
-        answers,
-        lessonBreakdown: evaluation.lessonBreakdown,
-        weakestThreeLessonIds: evaluation.weakestThreeLessonIds,
-        createdAt: new Date().toISOString(),
-      };
+        const attemptId = `att-${Date.now()}`;
+        const attempt: ExamAttempt = {
+          id: attemptId,
+          studentId: profile.id,
+          studentName: profile.name,
+          governorate,
+          stream,
+          subjectId,
+          score: evaluation.score,
+          total: evaluation.total,
+          timeTakenSeconds: elapsedSeconds,
+          questionIds: questions.map((q) => q.id),
+          duelAgainst: duelSnap || undefined,
+          answers,
+          lessonBreakdown: evaluation.lessonBreakdown,
+          weakestThreeLessonIds: evaluation.weakestThreeLessonIds,
+          createdAt: new Date().toISOString(),
+        };
 
-      saveExamAttempt(attempt);
-      awardXp(100 + evaluation.score * 5);
-      playCelebrationSound();
-      router.push(`/results/${attemptId}`);
+        await saveExamAttempt(attempt);
+        awardXp(100 + evaluation.score * 5);
+        playCelebrationSound();
+        router.push(`/results/${attemptId}`);
+      } finally {
+        setIsSaving(false);
+      }
     },
-    [answers, duelSnap, governorate, questions, router, stream, subjectId]
+    [answers, duelSnap, governorate, isSaving, questions, router, stream, subjectId]
   );
 
   const handleRequestFinish = useCallback(() => {
@@ -217,12 +230,12 @@ function ExamRunner() {
       setGateError("اكتب اسمك الأول عشان يظهر في خريطتك.");
       return;
     }
-    if (studentPhone.trim().length < 10) {
-      setGateError("اكتب رقم واتساب صحيح (١١ رقم) لحفظ نتيجتك.");
+    if (!isValidEgyptianMobile(studentPhone)) {
+      setGateError("اكتب رقم موبايل مصري صحيح (١١ رقم يبدأ بـ 01).");
       return;
     }
     setGateError("");
-    finalizeAndSaveAttempt(studentName, studentPhone);
+    void finalizeAndSaveAttempt(studentName, studentPhone);
   };
 
   if (retakeGuard.blocked) {
@@ -410,7 +423,7 @@ function ExamRunner() {
                   {letters[optIdx] || optIdx + 1}
                 </span>
                 <span className="font-bold text-sm sm:text-base leading-snug">
-                  {opt}
+                  <MathOptionText text={opt} />
                 </span>
               </button>
             );
@@ -423,11 +436,16 @@ function ExamRunner() {
         {isLastQuestion ? (
           <button
             type="button"
+            disabled={isSaving}
             onClick={handleRequestFinish}
-            className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base flex items-center justify-center gap-2 transition"
+            className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-70 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base flex items-center justify-center gap-2 transition"
           >
             <CheckCircle2 className="w-5 h-5" />
-            <span>اظهر نتيجتي وخريطة دروسي الآن</span>
+            <span>
+              {isSaving
+                ? "جاري حفظ نتيجتك وترتيبك..."
+                : "اظهر نتيجتي وخريطة دروسي الآن"}
+            </span>
           </button>
         ) : answeredCount >= 5 ? (
           <button
@@ -480,18 +498,23 @@ function ExamRunner() {
                 <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
               </div>
 
-              {gateError && (
-                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 bg-rose-50 p-2.5 rounded-xl">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{gateError}</span>
-                </div>
-              )}
+              <div className="min-h-[38px] flex items-center">
+                {gateError && (
+                  <div className="w-full flex items-center gap-1.5 text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-2 rounded-xl">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{gateError}</span>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base transition"
+                disabled={isSaving}
+                className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-70 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black text-base transition"
               >
-                افتح نتيجتي وترتيبي الآن
+                {isSaving
+                  ? "جاري حفظ نتيجتك وترتيبك..."
+                  : "افتح نتيجتي وترتيبي الآن"}
               </button>
             </form>
           </div>

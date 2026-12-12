@@ -12,7 +12,7 @@ export const PHYSICS_LESSONS: Lesson[] = [
     youtubeId: "diGCqj8ftEI",
     startSeconds: 180,
     endSeconds: 900,
-    phetUrl: "https://phet.colorado.edu/sims/html/resistance-in-a-wire/latest/resistance-in-a-wire_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/resistance-in-a-wire/latest/resistance-in-a-wire_ar.html",
     phetTip: "حرّك مؤشر الطول (L) ومساحة المقطع (A) وشوف إزاي المقاومة R بتتغير مع بقاء المقاومة النوعية ρ ثابتة لنفس المعدن!",
     summaryCards: [
       {
@@ -42,7 +42,7 @@ export const PHYSICS_LESSONS: Lesson[] = [
     youtubeId: "hjke0spoLpA",
     startSeconds: 150,
     endSeconds: 870,
-    phetUrl: "https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_ar.html",
     phetTip: "ابني دائرة توازي وحط سلك فاضي (عديم المقاومة) توازي مع مصباح وشوف التيار بيهرب كله في السلك الفاضي إزاي!",
     summaryCards: [
       {
@@ -72,7 +72,7 @@ export const PHYSICS_LESSONS: Lesson[] = [
     youtubeId: "PpcpcPz2SV4",
     startSeconds: 60,
     endSeconds: 300,
-    phetUrl: "https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_ar.html",
     phetTip: "اضغط على البطارية وزوّد المقاومة الداخلية (Internal Resistance) وقيس الفولتميتر بين طرفيها لما تقلل مقاومة الدائرة!",
     summaryCards: [
       {
@@ -102,7 +102,7 @@ export const PHYSICS_LESSONS: Lesson[] = [
     youtubeId: "kr8I0YeLhOQ",
     startSeconds: 120,
     endSeconds: 780,
-    phetUrl: "https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_ar.html",
     phetTip: "ركّب بطاريتين في مسارين مختلفين وقيس التيار في كل فرع بالأميتر عشان تتأكد من إشارة كيرشوف بنفسك!",
     summaryCards: [
       {
@@ -132,7 +132,7 @@ export const PHYSICS_LESSONS: Lesson[] = [
     youtubeId: "ztpzHVejufQ",
     startSeconds: 180,
     endSeconds: 900,
-    phetUrl: "https://phet.colorado.edu/sims/html/ohms-law/latest/ohms-law_all.html?locale=ar",
+    phetUrl: "https://phet.colorado.edu/sims/html/ohms-law/latest/ohms-law_ar.html",
     phetTip: "لاحظ التناسب الطردي بين شدة التيار المار في الموصل وكثافة الفيض الناتجة عنه عند ثبوت المسافة!",
     summaryCards: [
       {
@@ -195,8 +195,13 @@ export const PHYSICS_QUESTIONS: Question[] = [
     lessonId: "phys-l1",
     phase: "diagnostic",
     difficulty: "medium",
-    text: "سلكان من نفس المادة لهما نفس الطول، نصف قطر الأول ضعف نصف قطر الثاني (r₁ = 2r₂)، تكون النسبة R₁ / R₂ هي...",
-    options: ["1 / 4", "4 / 1", "1 / 2", "2 / 1"],
+    text: "سلكان من نفس المادة لهما نفس الطول، نصف قطر الأول ضعف نصف قطر الثاني (r₁ = 2r₂)، تكون النسبة بين مقاومة الأول إلى الثاني (R₁ ÷ R₂) هي...",
+    options: [
+      "رُبع (1 على 4)",
+      "أربعة أمثال (4 على 1)",
+      "نصف (1 على 2)",
+      "ضعف (2 على 1)",
+    ],
     correctIndex: 0,
     explanation: "عند ثبوت الطول ونوع المادة: R تتناسب عكسياً مع مربع نصف القطر: R₁/R₂ = (r₂/r₁)² = (1/2)² = 1/4.",
   },
@@ -239,8 +244,13 @@ export const PHYSICS_QUESTIONS: Question[] = [
     lessonId: "phys-l1",
     phase: "remedial",
     difficulty: "medium",
-    text: "(امتحان تجريبي الوزارة) سلكان من النحاس طول الأول 10m وكتلته 0.1kg وطول الثاني 40m وكتلته 0.2kg، تكون النسبة بين مقاومتيهما R₁ / R₂...",
-    options: ["1 / 8", "1 / 4", "2 / 1", "1 / 16"],
+    text: "(امتحان تجريبي الوزارة) سلكان من النحاس طول الأول 10m وكتلته 0.1kg وطول الثاني 40m وكتلته 0.2kg، تكون النسبة بين مقاومة الأول إلى الثاني (R₁ ÷ R₂)...",
+    options: [
+      "ثُمن (1 على 8)",
+      "رُبع (1 على 4)",
+      "ضعف (2 على 1)",
+      "واحد على ستة عشر (1 على 16)",
+    ],
     correctIndex: 0,
     explanation: "لنفس المادة: R₁ / R₂ = (L₁² × m₂) / (L₂² × m₁) = (100 × 0.2) / (1600 × 0.1) = 20 / 160 = 1 / 8.",
   },

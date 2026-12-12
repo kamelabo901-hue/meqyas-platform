@@ -1,6 +1,7 @@
 "use client";
 
 import { BASE_LESSONS, BASE_QUESTIONS } from "@/data/curriculumIndex";
+import { normalizeEgyptianPhone } from "@/lib/phoneUtils";
 import {
   DuelSnapshot,
   ExamAttempt,
@@ -26,18 +27,44 @@ const KEYS = {
 export interface AdminSettings {
   vodafoneCashNumber: string;
   instapayAddress: string;
+  supportWhatsapp: string;
   monthlyPriceEgp: number;
   termPriceEgp: number;
   useBenchmarkCohort: boolean;
 }
 
 const DEFAULT_SETTINGS: AdminSettings = {
-  vodafoneCashNumber: "01000000000",
-  instapayAddress: "meqyas@instapay",
+  vodafoneCashNumber: "01033667940",
+  instapayAddress:
+    "https://ipn.eg/S/mohamed.mohamed667940/instapay/5BHoCN",
+  supportWhatsapp: "01033667940",
   monthlyPriceEgp: 75,
   termPriceEgp: 199,
   useBenchmarkCohort: true,
 };
+
+function sanitizeClientSettings(raw?: Partial<AdminSettings> | null): AdminSettings {
+  const merged: AdminSettings = {
+    ...DEFAULT_SETTINGS,
+    ...(raw || {}),
+  };
+  if (
+    !merged.vodafoneCashNumber ||
+    merged.vodafoneCashNumber === "01000000000"
+  ) {
+    merged.vodafoneCashNumber = DEFAULT_SETTINGS.vodafoneCashNumber;
+  }
+  if (
+    !merged.instapayAddress ||
+    merged.instapayAddress === "meqyas@instapay"
+  ) {
+    merged.instapayAddress = DEFAULT_SETTINGS.instapayAddress;
+  }
+  if (!merged.supportWhatsapp || merged.supportWhatsapp === "01000000000") {
+    merged.supportWhatsapp = DEFAULT_SETTINGS.supportWhatsapp;
+  }
+  return merged;
+}
 
 function safeRead<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -142,7 +169,7 @@ export async function syncWithCloudServer(): Promise<{
       storageMode: "supabase" | "local";
     };
 
-    if (data.settings) safeWrite(KEYS.SETTINGS, data.settings);
+    if (data.settings) safeWrite(KEYS.SETTINGS, sanitizeClientSettings(data.settings));
     if (Array.isArray(data.customQuestions)) {
       safeWrite(KEYS.CUSTOM_QUESTIONS, data.customQuestions);
     }
@@ -181,14 +208,13 @@ export async function syncWithCloudServer(): Promise<{
 }
 
 export function getAdminSettings(): AdminSettings {
-  return {
-    ...DEFAULT_SETTINGS,
-    ...safeRead<Partial<AdminSettings>>(KEYS.SETTINGS, {}),
-  };
+  return sanitizeClientSettings(
+    safeRead<Partial<AdminSettings>>(KEYS.SETTINGS, {})
+  );
 }
 
 export function saveAdminSettings(settings: AdminSettings): void {
-  safeWrite(KEYS.SETTINGS, settings);
+  safeWrite(KEYS.SETTINGS, sanitizeClientSettings(settings));
 }
 
 export function getCurrentStudent(): StudentProfile | null {
@@ -196,7 +222,9 @@ export function getCurrentStudent(): StudentProfile | null {
 }
 
 export function saveCurrentStudent(student: StudentProfile): void {
-  safeWrite(KEYS.STUDENT, student);
+  const cleanPhone =
+    normalizeEgyptianPhone(student.phone) || student.phone.trim();
+  safeWrite(KEYS.STUDENT, { ...student, phone: cleanPhone });
 }
 
 export function getAllAttempts(): ExamAttempt[] {
@@ -222,7 +250,7 @@ export function getAttemptById(id: string): ExamAttempt | null {
   return local.find((a) => a.id === id) ?? null;
 }
 
-export function saveExamAttempt(attempt: ExamAttempt): void {
+export function saveExamAttempt(attempt: ExamAttempt): Promise<void> {
   const all = safeRead<ExamAttempt[]>(KEYS.ATTEMPTS, []);
   const idx = all.findIndex((a) => a.id === attempt.id);
   if (idx >= 0) {
@@ -232,25 +260,60 @@ export function saveExamAttempt(attempt: ExamAttempt): void {
   }
   safeWrite(KEYS.ATTEMPTS, all);
 
-  // Cloud sync in background
-  if (typeof window !== "undefined") {
-    const student = getCurrentStudent() || undefined;
-    fetch("/api/public/sync", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "save_attempt",
-        student,
-        attempt,
-      }),
+  if (typeof window === "undefined") {
+    return Promise.resolve();
+  }
+
+  const student = getCurrentStudent() || undefined;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2800);
+
+  return fetch("/api/public/sync", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    keepalive: true,
+    signal: controller.signal,
+    body: JSON.stringify({
+      action: "save_attempt",
+      student,
+      attempt,
+    }),
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((res) => {
+      if (res?.isPremium && student && !student.isPremium) {
+        saveCurrentStudent({ ...student, isPremium: true });
+      }
     })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((res) => {
-        if (res?.isPremium && student && !student.isPremium) {
-          saveCurrentStudent({ ...student, isPremium: true });
-        }
-      })
-      .catch(() => {});
+    .catch(() => {})
+    .finally(() => {
+      clearTimeout(timer);
+    });
+}
+
+export async function fetchFullAttemptById(
+  attemptId: string
+): Promise<ExamAttempt | null> {
+  const local = getAttemptById(attemptId);
+  if (local) return local;
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch(
+      `/api/public/sync?fullAttemptId=${encodeURIComponent(attemptId)}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { attempt: ExamAttempt | null };
+    if (data.attempt) {
+      const existing = safeRead<ExamAttempt[]>(KEYS.ATTEMPTS, []);
+      if (!existing.some((a) => a.id === data.attempt!.id)) {
+        safeWrite(KEYS.ATTEMPTS, [data.attempt, ...existing]);
+      }
+      return data.attempt;
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 
@@ -339,9 +402,42 @@ export async function recoverAccountByPhone(phone: string): Promise<{
   student?: StudentProfile;
 }> {
   if (typeof window === "undefined") return { ok: false };
+  const cleanPhone = normalizeEgyptianPhone(phone) || phone.trim();
+  // Fast local check first if same device
+  const localStu = getCurrentStudent();
+  if (
+    localStu &&
+    cleanPhone &&
+    normalizeEgyptianPhone(localStu.phone) === cleanPhone
+  ) {
+    // Still try cloud sync to merge any VIP status or other-device attempts
+    try {
+      const res = await fetch(
+        `/api/public/sync?recoverPhone=${encodeURIComponent(cleanPhone)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          student: StudentProfile | null;
+          attempts: ExamAttempt[];
+        };
+        if (data.student) {
+          saveCurrentStudent({
+            ...localStu,
+            ...data.student,
+            isPremium: Boolean(localStu.isPremium || data.student.isPremium),
+          });
+        }
+      }
+    } catch {
+      // Keep local profile if network slow
+    }
+    return { ok: true, student: getCurrentStudent() || localStu };
+  }
+
   try {
     const res = await fetch(
-      `/api/public/sync?recoverPhone=${encodeURIComponent(phone.trim())}`,
+      `/api/public/sync?recoverPhone=${encodeURIComponent(cleanPhone)}`,
       { cache: "no-store" }
     );
     if (!res.ok) return { ok: false };
@@ -496,23 +592,31 @@ export function getPaymentRequests(): PaymentRequest[] {
   return safeRead<PaymentRequest[]>(KEYS.PAYMENTS, []);
 }
 
-export function submitPaymentRequest(req: PaymentRequest): void {
+export function submitPaymentRequest(req: PaymentRequest): Promise<void> {
+  const cleanReq: PaymentRequest = {
+    ...req,
+    phone: normalizeEgyptianPhone(req.phone) || req.phone.trim(),
+  };
   const all = getPaymentRequests();
-  all.unshift(req);
+  all.unshift(cleanReq);
   safeWrite(KEYS.PAYMENTS, all);
 
   if (typeof window !== "undefined") {
     const student = getCurrentStudent() || undefined;
-    fetch("/api/public/sync", {
+    return fetch("/api/public/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      keepalive: true,
       body: JSON.stringify({
         action: "submit_payment",
         student,
-        payment: req,
+        payment: cleanReq,
       }),
-    }).catch(() => {});
+    })
+      .then(() => {})
+      .catch(() => {});
   }
+  return Promise.resolve();
 }
 
 export function updatePaymentRequestStatus(

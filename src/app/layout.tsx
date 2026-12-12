@@ -49,16 +49,31 @@ export default function RootLayout({
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f7f8ef] text-slate-900 overflow-x-hidden">
         <Navbar />
         <main className="flex-1">{children}</main>
-        <footer className="py-5 px-4 text-center text-xs text-slate-400">
-          <a
-            href="https://www.facebook.com/share/1CXRWAAxHg/"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 font-bold text-slate-500 hover:text-blue-600 transition"
-          >
-            <span>تابع صفحة «مِقياس» الرسمية على فيسبوك</span>
-            <span aria-hidden="true">↗</span>
-          </a>
+        <footer className="py-6 px-4 border-t border-slate-200/80 bg-white/70 text-center text-xs text-slate-500">
+          <div className="max-w-xl mx-auto space-y-2">
+            <p className="font-extrabold text-slate-700">
+              مِقياس ٣ ثانوي — منصة تشخيص وعلاج نقاط الضعف من واقع امتحانات الوزارة الرسمية
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 font-bold">
+              <a
+                href="https://wa.me/201033667940?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D9%85%D8%AD%D8%AA%D8%A7%D8%AC%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9%20%D9%81%D9%8A%20%D9%85%D9%86%D8%B5%D8%A9%20%D9%85%D9%90%D9%82%D9%8A%D8%A7%D8%B3"
+                target="_blank"
+                rel="noreferrer"
+                className="text-emerald-700 hover:underline"
+              >
+                دعم واتساب مباشر: 01033667940 ↗
+              </a>
+              <span className="text-slate-300">•</span>
+              <a
+                href="https://www.facebook.com/share/1CXRWAAxHg/"
+                target="_blank"
+                rel="noreferrer"
+                className="text-blue-700 hover:underline"
+              >
+                صفحة «مِقياس» الرسمية على فيسبوك ↗
+              </a>
+            </div>
+          </div>
         </footer>
       </body>
     </html>

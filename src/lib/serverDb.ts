@@ -10,22 +10,51 @@ import {
   ReferralRecord,
   StudentProfile,
 } from "@/types/platform";
+import { normalizeEgyptianPhone } from "@/lib/phoneUtils";
 
 export interface ServerSettings {
   vodafoneCashNumber: string;
   instapayAddress: string;
+  supportWhatsapp: string;
   monthlyPriceEgp: number;
   termPriceEgp: number;
   useBenchmarkCohort: boolean;
 }
 
 export const DEFAULT_SERVER_SETTINGS: ServerSettings = {
-  vodafoneCashNumber: "01000000000",
-  instapayAddress: "meqyas@instapay",
+  vodafoneCashNumber: "01033667940",
+  instapayAddress:
+    "https://ipn.eg/S/mohamed.mohamed667940/instapay/5BHoCN",
+  supportWhatsapp: "01033667940",
   monthlyPriceEgp: 75,
   termPriceEgp: 199,
   useBenchmarkCohort: true,
 };
+
+export function sanitizeServerSettings(
+  raw?: Partial<ServerSettings> | null
+): ServerSettings {
+  const merged: ServerSettings = {
+    ...DEFAULT_SERVER_SETTINGS,
+    ...(raw || {}),
+  };
+  if (
+    !merged.vodafoneCashNumber ||
+    merged.vodafoneCashNumber === "01000000000"
+  ) {
+    merged.vodafoneCashNumber = DEFAULT_SERVER_SETTINGS.vodafoneCashNumber;
+  }
+  if (
+    !merged.instapayAddress ||
+    merged.instapayAddress === "meqyas@instapay"
+  ) {
+    merged.instapayAddress = DEFAULT_SERVER_SETTINGS.instapayAddress;
+  }
+  if (!merged.supportWhatsapp || merged.supportWhatsapp === "01000000000") {
+    merged.supportWhatsapp = DEFAULT_SERVER_SETTINGS.supportWhatsapp;
+  }
+  return merged;
+}
 
 interface LocalDbShape {
   students: StudentProfile[];
@@ -59,6 +88,30 @@ function getSupabaseAdmin(): SupabaseClient | null {
 }
 
 const LOCAL_DB_PATH = path.join(process.cwd(), "data", "local-db.json");
+const CLOUD_FALLBACK_BUCKET = "meqyas-cloud-db";
+const CLOUD_FALLBACK_KEY = "state-v1.json";
+let bucketEnsured = false;
+
+function normalizeDbShape(parsed?: Partial<LocalDbShape> | null): LocalDbShape {
+  return {
+    students: (parsed?.students || []).map((s) => ({
+      ...s,
+      phone: normalizeEgyptianPhone(s.phone) || s.phone,
+    })),
+    referrals: (parsed?.referrals || []).map((r) => ({
+      ...r,
+      refereePhone: normalizeEgyptianPhone(r.refereePhone) || r.refereePhone,
+    })),
+    attempts: parsed?.attempts || [],
+    payments: (parsed?.payments || []).map((p) => ({
+      ...p,
+      phone: normalizeEgyptianPhone(p.phone) || p.phone,
+    })),
+    settings: sanitizeServerSettings(parsed?.settings),
+    customQuestions: parsed?.customQuestions || [],
+    lessonOverrides: parsed?.lessonOverrides || {},
+  };
+}
 
 function readLocalDb(): LocalDbShape {
   try {
@@ -66,16 +119,7 @@ function readLocalDb(): LocalDbShape {
       return structuredClone(DEFAULT_LOCAL_DB);
     }
     const raw = fs.readFileSync(LOCAL_DB_PATH, "utf8");
-    const parsed = JSON.parse(raw) as Partial<LocalDbShape>;
-    return {
-      students: parsed.students || [],
-      referrals: parsed.referrals || [],
-      attempts: parsed.attempts || [],
-      payments: parsed.payments || [],
-      settings: { ...DEFAULT_SERVER_SETTINGS, ...(parsed.settings || {}) },
-      customQuestions: parsed.customQuestions || [],
-      lessonOverrides: parsed.lessonOverrides || {},
-    };
+    return normalizeDbShape(JSON.parse(raw) as Partial<LocalDbShape>);
   } catch {
     return structuredClone(DEFAULT_LOCAL_DB);
   }
@@ -89,8 +133,88 @@ function writeLocalDb(db: LocalDbShape): void {
     }
     fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(db, null, 2), "utf8");
   } catch {
-    // On read-only serverless without Supabase configured, ignore fs write
+    // Ignore read-only serverless fs error
   }
+}
+
+async function ensureCloudFallbackBucket(sb: SupabaseClient): Promise<void> {
+  if (bucketEnsured) return;
+  try {
+    await sb.storage.createBucket(CLOUD_FALLBACK_BUCKET, {
+      public: false,
+    });
+  } catch {
+    // Already exists
+  }
+  bucketEnsured = true;
+}
+
+/**
+ * Automatic cloud backup store in Supabase Storage when Postgres tables return 42501
+ * (missing GRANT TO service_role) so production Vercel persistence NEVER drops a single student!
+ */
+async function readCloudStore(sb: SupabaseClient): Promise<LocalDbShape> {
+  try {
+    await ensureCloudFallbackBucket(sb);
+    const { data: signed } = await sb.storage
+      .from(CLOUD_FALLBACK_BUCKET)
+      .createSignedUrl(CLOUD_FALLBACK_KEY, 60);
+
+    if (signed?.signedUrl) {
+      const sep = signed.signedUrl.includes("?") ? "&" : "?";
+      const res = await fetch(`${signed.signedUrl}${sep}cb=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const parsed = (await res.json()) as Partial<LocalDbShape>;
+        return normalizeDbShape(parsed);
+      }
+    }
+
+    const { data } = await sb.storage
+      .from(CLOUD_FALLBACK_BUCKET)
+      .download(CLOUD_FALLBACK_KEY);
+    if (!data) return readLocalDb();
+    const text = await data.text();
+    return normalizeDbShape(JSON.parse(text) as Partial<LocalDbShape>);
+  } catch {
+    return readLocalDb();
+  }
+}
+
+async function writeCloudStore(
+  sb: SupabaseClient,
+  db: LocalDbShape
+): Promise<void> {
+  try {
+    await ensureCloudFallbackBucket(sb);
+    const payload = Buffer.from(JSON.stringify(db), "utf8");
+    await sb.storage
+      .from(CLOUD_FALLBACK_BUCKET)
+      .upload(CLOUD_FALLBACK_KEY, payload, {
+        contentType: "application/json",
+        cacheControl: "0",
+        upsert: true,
+      });
+  } catch {
+    writeLocalDb(db);
+  }
+}
+
+async function readFallbackDb(sb: SupabaseClient | null): Promise<LocalDbShape> {
+  if (sb) return readCloudStore(sb);
+  return readLocalDb();
+}
+
+async function writeFallbackDb(
+  sb: SupabaseClient | null,
+  db: LocalDbShape
+): Promise<void> {
+  if (sb) {
+    await writeCloudStore(sb, db);
+    return;
+  }
+  writeLocalDb(db);
 }
 
 export function isSupabaseConfigured(): boolean {
@@ -106,31 +230,40 @@ export async function dbGetPublicConfig(): Promise<{
 }> {
   const sb = getSupabaseAdmin();
   if (sb) {
-    const { data } = await sb
+    const { data, error } = await sb
       .from("platform_config")
       .select("key, value")
       .in("key", ["settings", "customQuestions", "lessonOverrides"]);
 
-    const map: Record<string, unknown> = {};
-    for (const row of data || []) {
-      map[row.key] = row.value;
+    if (!error && data) {
+      const map: Record<string, unknown> = {};
+      for (const row of data) {
+        map[row.key] = row.value;
+      }
+
+      return {
+        settings: sanitizeServerSettings(
+          (map.settings as Partial<ServerSettings>) || {}
+        ),
+        customQuestions: (map.customQuestions as Question[]) || [],
+        lessonOverrides:
+          (map.lessonOverrides as Record<string, Partial<Lesson>>) || {},
+        storageMode: "supabase",
+      };
     }
 
+    const cloud = await readCloudStore(sb);
     return {
-      settings: {
-        ...DEFAULT_SERVER_SETTINGS,
-        ...((map.settings as Partial<ServerSettings>) || {}),
-      },
-      customQuestions: (map.customQuestions as Question[]) || [],
-      lessonOverrides:
-        (map.lessonOverrides as Record<string, Partial<Lesson>>) || {},
+      settings: sanitizeServerSettings(cloud.settings),
+      customQuestions: cloud.customQuestions,
+      lessonOverrides: cloud.lessonOverrides,
       storageMode: "supabase",
     };
   }
 
   const local = readLocalDb();
   return {
-    settings: local.settings,
+    settings: sanitizeServerSettings(local.settings),
     customQuestions: local.customQuestions,
     lessonOverrides: local.lessonOverrides,
     storageMode: "local",
@@ -138,18 +271,19 @@ export async function dbGetPublicConfig(): Promise<{
 }
 
 export async function dbSaveSettings(settings: ServerSettings): Promise<void> {
+  const cleanSettings = sanitizeServerSettings(settings);
   const sb = getSupabaseAdmin();
   if (sb) {
-    await sb.from("platform_config").upsert({
+    const { error } = await sb.from("platform_config").upsert({
       key: "settings",
-      value: settings,
+      value: cleanSettings,
       updated_at: new Date().toISOString(),
     });
-    return;
+    if (!error) return;
   }
-  const local = readLocalDb();
-  local.settings = settings;
-  writeLocalDb(local);
+  const db = await readFallbackDb(sb);
+  db.settings = cleanSettings;
+  await writeFallbackDb(sb, db);
 }
 
 export async function dbAddCustomQuestions(
@@ -157,23 +291,25 @@ export async function dbAddCustomQuestions(
 ): Promise<number> {
   const sb = getSupabaseAdmin();
   if (sb) {
-    const { data } = await sb
+    const { data, error: selErr } = await sb
       .from("platform_config")
       .select("value")
       .eq("key", "customQuestions")
       .maybeSingle();
-    const existing = ((data?.value as Question[]) || []).concat(newQuestions);
-    await sb.from("platform_config").upsert({
-      key: "customQuestions",
-      value: existing,
-      updated_at: new Date().toISOString(),
-    });
-    return existing.length;
+    if (!selErr) {
+      const existing = ((data?.value as Question[]) || []).concat(newQuestions);
+      const { error: upErr } = await sb.from("platform_config").upsert({
+        key: "customQuestions",
+        value: existing,
+        updated_at: new Date().toISOString(),
+      });
+      if (!upErr) return existing.length;
+    }
   }
-  const local = readLocalDb();
-  local.customQuestions.push(...newQuestions);
-  writeLocalDb(local);
-  return local.customQuestions.length;
+  const db = await readFallbackDb(sb);
+  db.customQuestions.push(...newQuestions);
+  await writeFallbackDb(sb, db);
+  return db.customQuestions.length;
 }
 
 export async function dbSaveLessonOverride(
@@ -182,77 +318,96 @@ export async function dbSaveLessonOverride(
 ): Promise<void> {
   const sb = getSupabaseAdmin();
   if (sb) {
-    const { data } = await sb
+    const { data, error: selErr } = await sb
       .from("platform_config")
       .select("value")
       .eq("key", "lessonOverrides")
       .maybeSingle();
-    const existing =
-      (data?.value as Record<string, Partial<Lesson>>) || {};
-    existing[lessonId] = { ...(existing[lessonId] || {}), ...patch };
-    await sb.from("platform_config").upsert({
-      key: "lessonOverrides",
-      value: existing,
-      updated_at: new Date().toISOString(),
-    });
-    return;
+    if (!selErr) {
+      const existing =
+        (data?.value as Record<string, Partial<Lesson>>) || {};
+      existing[lessonId] = { ...(existing[lessonId] || {}), ...patch };
+      const { error: upErr } = await sb.from("platform_config").upsert({
+        key: "lessonOverrides",
+        value: existing,
+        updated_at: new Date().toISOString(),
+      });
+      if (!upErr) return;
+    }
   }
-  const local = readLocalDb();
-  local.lessonOverrides[lessonId] = {
-    ...(local.lessonOverrides[lessonId] || {}),
+  const db = await readFallbackDb(sb);
+  db.lessonOverrides[lessonId] = {
+    ...(db.lessonOverrides[lessonId] || {}),
     ...patch,
   };
-  writeLocalDb(local);
+  await writeFallbackDb(sb, db);
 }
 
 // --- Students & VIP Check ---
-export async function dbUpsertStudent(student: StudentProfile): Promise<boolean> {
+export async function dbUpsertStudent(
+  rawStudent: StudentProfile
+): Promise<boolean> {
+  const cleanPhone =
+    normalizeEgyptianPhone(rawStudent.phone) || rawStudent.phone.trim();
+  const student: StudentProfile = {
+    ...rawStudent,
+    phone: cleanPhone,
+  };
+
   const sb = getSupabaseAdmin();
   if (sb) {
-    // Preserve existing premium status if already approved!
-    const { data: existingByPhone } = await sb
+    const { data: existingByPhone, error: checkErr } = await sb
       .from("students")
-      .select("is_premium")
-      .or(`id.eq.${student.id},phone.eq.${student.phone}`)
-      .limit(1);
+      .select("id, is_premium")
+      .or(`id.eq.${student.id},phone.eq.${cleanPhone}`)
+      .limit(2);
 
-    const alreadyVip =
-      existingByPhone?.some((r) => r.is_premium) || student.isPremium;
+    if (!checkErr) {
+      const alreadyVip =
+        existingByPhone?.some((r) => r.is_premium) || student.isPremium;
+      const targetId = existingByPhone?.[0]?.id || student.id;
 
-    await sb.from("students").upsert({
-      id: student.id,
-      name: student.name,
-      email: student.email,
-      phone: student.phone,
-      governorate: student.governorate,
-      stream: student.stream,
-      is_premium: alreadyVip,
-      referral_code: student.referralCode || null,
-      referred_by: student.referredBy || null,
-    });
-    return alreadyVip;
+      const { error: upErr } = await sb.from("students").upsert({
+        id: targetId,
+        name: student.name,
+        email: student.email,
+        phone: cleanPhone,
+        governorate: student.governorate,
+        stream: student.stream,
+        is_premium: alreadyVip,
+        referral_code: student.referralCode || null,
+        referred_by: student.referredBy || null,
+      });
+
+      if (!upErr) return alreadyVip;
+    }
   }
 
-  const local = readLocalDb();
-  const existing = local.students.find(
-    (s) => s.id === student.id || (student.phone && s.phone === student.phone)
+  const db = await readFallbackDb(sb);
+  const existing = db.students.find(
+    (s) =>
+      s.id === student.id ||
+      (cleanPhone && normalizeEgyptianPhone(s.phone) === cleanPhone)
   );
   const alreadyVip = existing?.isPremium || student.isPremium || false;
   if (existing) {
     Object.assign(existing, student, {
+      id: existing.id,
+      phone: cleanPhone,
       isPremium: alreadyVip,
       referralCode: existing.referralCode || student.referralCode,
       successfulReferrals: existing.successfulReferrals || 0,
       vipExpiresAt: existing.vipExpiresAt || student.vipExpiresAt,
     });
   } else {
-    local.students.unshift({
+    db.students.unshift({
       ...student,
+      phone: cleanPhone,
       isPremium: alreadyVip,
       successfulReferrals: 0,
     });
   }
-  writeLocalDb(local);
+  await writeFallbackDb(sb, db);
   return alreadyVip;
 }
 
@@ -268,79 +423,91 @@ export async function dbRecordReferralIfEligible(params: {
   refereeStudent: StudentProfile;
 }): Promise<boolean> {
   const code = params.referrerCode?.trim().toUpperCase();
-  const referee = params.refereeStudent;
+  const cleanPhone =
+    normalizeEgyptianPhone(params.refereeStudent.phone) ||
+    params.refereeStudent.phone.trim();
+  const referee = { ...params.refereeStudent, phone: cleanPhone };
+
   if (!code || !referee.phone) return false;
-  // Block obvious self-referral by code
   if (referee.referralCode && referee.referralCode.toUpperCase() === code) {
     return false;
   }
 
   const sb = getSupabaseAdmin();
   if (sb) {
-    // Verify referrer exists and isn't the same phone number
-    const { data: referrer } = await sb
+    const { data: referrer, error: refLookupErr } = await sb
       .from("students")
       .select("id, phone, successful_referrals, is_premium")
       .eq("referral_code", code)
       .maybeSingle();
 
-    if (!referrer || referrer.phone === referee.phone || referrer.id === referee.id) {
-      return false;
+    if (!refLookupErr) {
+      if (
+        !referrer ||
+        normalizeEgyptianPhone(referrer.phone) === cleanPhone ||
+        referrer.id === referee.id
+      ) {
+        return false;
+      }
+
+      const { error } = await sb.from("referrals").insert({
+        id: `ref-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        referrer_code: code,
+        referee_student_id: referee.id,
+        referee_name: referee.name,
+        referee_phone: cleanPhone,
+      });
+      if (error) return false;
+
+      const { count } = await sb
+        .from("referrals")
+        .select("*", { count: "exact", head: true })
+        .eq("referrer_code", code);
+
+      const newCount = count ?? (referrer.successful_referrals || 0) + 1;
+      const patch: Record<string, unknown> = {
+        successful_referrals: newCount,
+      };
+      if (newCount >= 5 && !referrer.is_premium) {
+        patch.is_premium = true;
+        patch.vip_expires_at = new Date(
+          Date.now() + 7 * 24 * 60 * 60 * 1000
+        ).toISOString();
+      }
+      await sb.from("students").update(patch).eq("id", referrer.id);
+      return true;
     }
-
-    const { error } = await sb.from("referrals").insert({
-      id: `ref-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      referrer_code: code,
-      referee_student_id: referee.id,
-      referee_name: referee.name,
-      referee_phone: referee.phone,
-    });
-    if (error) return false; // Duplicate (unique referrer_code + referee_phone)
-
-    const { count } = await sb
-      .from("referrals")
-      .select("*", { count: "exact", head: true })
-      .eq("referrer_code", code);
-
-    const newCount = count ?? (referrer.successful_referrals || 0) + 1;
-    const patch: Record<string, unknown> = {
-      successful_referrals: newCount,
-    };
-    if (newCount >= 5 && !referrer.is_premium) {
-      patch.is_premium = true;
-      patch.vip_expires_at = new Date(
-        Date.now() + 7 * 24 * 60 * 60 * 1000
-      ).toISOString();
-    }
-    await sb.from("students").update(patch).eq("id", referrer.id);
-    return true;
   }
 
-  // Local server DB mode
-  const local = readLocalDb();
-  const referrer = local.students.find(
+  const db = await readFallbackDb(sb);
+  const referrer = db.students.find(
     (s) => s.referralCode?.toUpperCase() === code
   );
-  if (!referrer || referrer.phone === referee.phone || referrer.id === referee.id) {
+  if (
+    !referrer ||
+    normalizeEgyptianPhone(referrer.phone) === cleanPhone ||
+    referrer.id === referee.id
+  ) {
     return false;
   }
 
-  const alreadyCredited = local.referrals.some(
+  const alreadyCredited = db.referrals.some(
     (r) =>
-      r.referrerCode.toUpperCase() === code && r.refereePhone === referee.phone
+      r.referrerCode.toUpperCase() === code &&
+      normalizeEgyptianPhone(r.refereePhone) === cleanPhone
   );
   if (alreadyCredited) return false;
 
-  local.referrals.unshift({
+  db.referrals.unshift({
     id: `ref-${Date.now()}`,
     referrerCode: code,
     refereeStudentId: referee.id,
     refereeName: referee.name,
-    refereePhone: referee.phone,
+    refereePhone: cleanPhone,
     createdAt: new Date().toISOString(),
   });
 
-  const newCount = local.referrals.filter(
+  const newCount = db.referrals.filter(
     (r) => r.referrerCode.toUpperCase() === code
   ).length;
   referrer.successfulReferrals = newCount;
@@ -350,15 +517,16 @@ export async function dbRecordReferralIfEligible(params: {
       Date.now() + 7 * 24 * 60 * 60 * 1000
     ).toISOString();
   }
-  writeLocalDb(local);
+  await writeFallbackDb(sb, db);
   return true;
 }
 
 export async function dbGetStudentReferralStats(
   studentId: string,
-  phone: string,
+  rawPhone: string,
   referralCode: string
 ): Promise<StudentReferralStats> {
+  const phone = normalizeEgyptianPhone(rawPhone) || rawPhone.trim();
   const sb = getSupabaseAdmin();
   if (sb) {
     const filters: string[] = [];
@@ -368,53 +536,62 @@ export async function dbGetStudentReferralStats(
 
     let resolvedCode = referralCode;
     let vipExpiresAt: string | undefined;
+    let pgOk = true;
 
     if (filters.length > 0) {
-      const { data: stu } = await sb
+      const { data: stu, error } = await sb
         .from("students")
         .select("referral_code, vip_expires_at")
         .or(filters.join(","))
         .limit(1)
         .maybeSingle();
-      if (stu?.referral_code) resolvedCode = stu.referral_code;
-      if (stu?.vip_expires_at) vipExpiresAt = stu.vip_expires_at;
+      if (error) {
+        pgOk = false;
+      } else {
+        if (stu?.referral_code) resolvedCode = stu.referral_code;
+        if (stu?.vip_expires_at) vipExpiresAt = stu.vip_expires_at;
+      }
     }
 
-    if (!resolvedCode) {
-      return { referralCode: "", successfulReferrals: 0, referredFriends: [] };
+    if (pgOk) {
+      if (!resolvedCode) {
+        return { referralCode: "", successfulReferrals: 0, referredFriends: [] };
+      }
+
+      const { data: refs, error: refErr } = await sb
+        .from("referrals")
+        .select("referee_name, created_at")
+        .eq("referrer_code", resolvedCode)
+        .order("created_at", { ascending: false });
+
+      if (!refErr) {
+        const friends = (refs || []).map((r) => ({
+          name: r.referee_name,
+          createdAt: r.created_at,
+        }));
+
+        return {
+          referralCode: resolvedCode,
+          successfulReferrals: friends.length,
+          referredFriends: friends,
+          vipExpiresAt,
+        };
+      }
     }
-
-    const { data: refs } = await sb
-      .from("referrals")
-      .select("referee_name, created_at")
-      .eq("referrer_code", resolvedCode)
-      .order("created_at", { ascending: false });
-
-    const friends = (refs || []).map((r) => ({
-      name: r.referee_name,
-      createdAt: r.created_at,
-    }));
-
-    return {
-      referralCode: resolvedCode,
-      successfulReferrals: friends.length,
-      referredFriends: friends,
-      vipExpiresAt,
-    };
   }
 
-  const local = readLocalDb();
-  const stu = local.students.find(
+  const db = await readFallbackDb(sb);
+  const stu = db.students.find(
     (s) =>
       (studentId && s.id === studentId) ||
-      (phone && s.phone === phone) ||
+      (phone && normalizeEgyptianPhone(s.phone) === phone) ||
       (referralCode && s.referralCode === referralCode)
   );
   const resolvedCode = stu?.referralCode || referralCode || "";
   if (!resolvedCode) {
     return { referralCode: "", successfulReferrals: 0, referredFriends: [] };
   }
-  const refs = local.referrals.filter(
+  const refs = db.referrals.filter(
     (r) => r.referrerCode.toUpperCase() === resolvedCode.toUpperCase()
   );
   return {
@@ -428,118 +605,128 @@ export async function dbGetStudentReferralStats(
   };
 }
 
-export async function dbRecoverStudentByPhone(phone: string): Promise<{
+export async function dbRecoverStudentByPhone(rawPhone: string): Promise<{
   student: StudentProfile | null;
   attempts: ExamAttempt[];
 }> {
-  const clean = phone.trim();
+  const clean = normalizeEgyptianPhone(rawPhone) || rawPhone.trim();
   if (!clean) return { student: null, attempts: [] };
 
   const sb = getSupabaseAdmin();
   if (sb) {
-    const { data: stuRow } = await sb
+    const { data: stuRow, error: stuErr } = await sb
       .from("students")
       .select("*")
-      .eq("phone", clean)
+      .or(`phone.eq.${clean},phone.eq.${rawPhone.trim()}`)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    const { data: payRows } = await sb
+    const { data: payRows, error: payErr } = await sb
       .from("payment_requests")
       .select("*")
-      .eq("phone", clean)
+      .or(`phone.eq.${clean},phone.eq.${rawPhone.trim()}`)
       .eq("status", "approved")
       .limit(1);
 
-    const approvedPay = payRows?.[0];
-    if (!stuRow && !approvedPay) {
-      return { student: null, attempts: [] };
+    if (!stuErr && !payErr) {
+      const approvedPay = payRows?.[0];
+      if (!stuRow && !approvedPay) {
+        return { student: null, attempts: [] };
+      }
+
+      const student: StudentProfile = stuRow
+        ? {
+            id: stuRow.id,
+            name: stuRow.name,
+            email: stuRow.email || "",
+            phone: normalizeEgyptianPhone(stuRow.phone) || stuRow.phone,
+            governorate: stuRow.governorate,
+            stream: stuRow.stream || "science_bio",
+            isPremium: Boolean(stuRow.is_premium || approvedPay),
+            referralCode: stuRow.referral_code || undefined,
+            referredBy: stuRow.referred_by || undefined,
+            successfulReferrals: stuRow.successful_referrals || 0,
+            vipExpiresAt: stuRow.vip_expires_at || undefined,
+            createdAt: stuRow.created_at,
+          }
+        : {
+            id: approvedPay.student_id,
+            name: approvedPay.student_name,
+            email: "",
+            phone: clean,
+            governorate: approvedPay.governorate,
+            stream: "science_bio",
+            isPremium: true,
+            createdAt: approvedPay.created_at,
+          };
+
+      const { data: attRows } = await sb
+        .from("exam_attempts")
+        .select("*")
+        .eq("student_id", student.id)
+        .order("created_at", { ascending: false })
+        .limit(30);
+
+      const attempts: ExamAttempt[] = (attRows || []).map((row) => ({
+        id: row.id,
+        studentId: row.student_id || undefined,
+        studentName: row.student_name,
+        governorate: row.governorate,
+        stream: row.stream,
+        subjectId: row.subject_id,
+        score: row.score,
+        total: row.total,
+        timeTakenSeconds: row.time_taken_seconds,
+        questionIds: row.question_ids || [],
+        answers: row.answers || {},
+        weakestThreeLessonIds: row.weakest_three_lesson_ids || [],
+        lessonBreakdown: row.lesson_breakdown || [],
+        createdAt: row.created_at,
+      }));
+
+      return { student, attempts };
     }
-
-    const student: StudentProfile = stuRow
-      ? {
-          id: stuRow.id,
-          name: stuRow.name,
-          email: stuRow.email || "",
-          phone: stuRow.phone,
-          governorate: stuRow.governorate,
-          stream: stuRow.stream || "science_bio",
-          isPremium: Boolean(stuRow.is_premium || approvedPay),
-          referralCode: stuRow.referral_code || undefined,
-          referredBy: stuRow.referred_by || undefined,
-          successfulReferrals: stuRow.successful_referrals || 0,
-          vipExpiresAt: stuRow.vip_expires_at || undefined,
-          createdAt: stuRow.created_at,
-        }
-      : {
-          id: approvedPay.student_id,
-          name: approvedPay.student_name,
-          email: "",
-          phone: approvedPay.phone,
-          governorate: approvedPay.governorate,
-          stream: "science_bio",
-          isPremium: true,
-          createdAt: approvedPay.created_at,
-        };
-
-    const { data: attRows } = await sb
-      .from("exam_attempts")
-      .select("*")
-      .eq("student_id", student.id)
-      .order("created_at", { ascending: false })
-      .limit(30);
-
-    const attempts: ExamAttempt[] = (attRows || []).map((row) => ({
-      id: row.id,
-      studentId: row.student_id || undefined,
-      studentName: row.student_name,
-      governorate: row.governorate,
-      stream: row.stream,
-      subjectId: row.subject_id,
-      score: row.score,
-      total: row.total,
-      timeTakenSeconds: row.time_taken_seconds,
-      questionIds: row.question_ids || [],
-      answers: row.answers || {},
-      weakestThreeLessonIds: row.weakest_three_lesson_ids || [],
-      lessonBreakdown: row.lesson_breakdown || [],
-      createdAt: row.created_at,
-    }));
-
-    return { student, attempts };
   }
 
-  const local = readLocalDb();
-  const stu = local.students.find((s) => s.phone === clean);
-  const approvedPay = local.payments.find(
-    (p) => p.phone === clean && p.status === "approved"
+  const db = await readFallbackDb(sb);
+  const stu = db.students.find(
+    (s) => normalizeEgyptianPhone(s.phone) === clean
+  );
+  const approvedPay = db.payments.find(
+    (p) =>
+      normalizeEgyptianPhone(p.phone) === clean && p.status === "approved"
   );
   if (!stu && !approvedPay) {
     return { student: null, attempts: [] };
   }
 
   const student: StudentProfile = stu
-    ? { ...stu, isPremium: Boolean(stu.isPremium || approvedPay) }
+    ? { ...stu, phone: clean, isPremium: Boolean(stu.isPremium || approvedPay) }
     : {
         id: approvedPay!.studentId,
         name: approvedPay!.studentName,
         email: "",
-        phone: approvedPay!.phone,
+        phone: clean,
         governorate: approvedPay!.governorate,
         stream: "science_bio",
         isPremium: true,
         createdAt: approvedPay!.createdAt,
       };
 
-  const attempts = local.attempts.filter((a) => a.studentId === student.id);
+  const attempts = db.attempts.filter(
+    (a) =>
+      a.studentId === student.id ||
+      (stu && a.studentName === stu.name && a.governorate === stu.governorate)
+  );
   return { student, attempts };
 }
 
 export async function dbCheckStudentVip(
   studentId: string,
-  phone: string
+  rawPhone: string
 ): Promise<boolean> {
+  const phone = normalizeEgyptianPhone(rawPhone) || rawPhone.trim();
   const sb = getSupabaseAdmin();
   if (sb) {
     const filters: string[] = [];
@@ -547,35 +734,40 @@ export async function dbCheckStudentVip(
     if (phone) filters.push(`phone.eq.${phone}`);
     if (filters.length === 0) return false;
 
-    const { data: stuRows } = await sb
+    const { data: stuRows, error: stuErr } = await sb
       .from("students")
       .select("is_premium")
       .or(filters.join(","));
-    if (stuRows?.some((r) => r.is_premium)) return true;
 
-    if (phone) {
-      const { data: payRows } = await sb
-        .from("payment_requests")
-        .select("status")
-        .eq("phone", phone)
-        .eq("status", "approved")
-        .limit(1);
-      if (payRows && payRows.length > 0) return true;
+    if (!stuErr) {
+      if (stuRows?.some((r) => r.is_premium)) return true;
+
+      if (phone) {
+        const { data: payRows } = await sb
+          .from("payment_requests")
+          .select("status")
+          .eq("phone", phone)
+          .eq("status", "approved")
+          .limit(1);
+        if (payRows && payRows.length > 0) return true;
+      }
+      return false;
     }
-    return false;
   }
 
-  const local = readLocalDb();
-  const stuVip = local.students.some(
+  const db = await readFallbackDb(sb);
+  const stuVip = db.students.some(
     (s) =>
       s.isPremium &&
-      ((studentId && s.id === studentId) || (phone && s.phone === phone))
+      ((studentId && s.id === studentId) ||
+        (phone && normalizeEgyptianPhone(s.phone) === phone))
   );
   if (stuVip) return true;
-  return local.payments.some(
+  return db.payments.some(
     (p) =>
       p.status === "approved" &&
-      ((studentId && p.studentId === studentId) || (phone && p.phone === phone))
+      ((studentId && p.studentId === studentId) ||
+        (phone && normalizeEgyptianPhone(p.phone) === phone))
   );
 }
 
@@ -583,7 +775,7 @@ export async function dbCheckStudentVip(
 export async function dbSaveAttempt(attempt: ExamAttempt): Promise<void> {
   const sb = getSupabaseAdmin();
   if (sb) {
-    await sb.from("exam_attempts").upsert({
+    const { error } = await sb.from("exam_attempts").upsert({
       id: attempt.id,
       student_id: attempt.studentId || null,
       student_name: attempt.studentName,
@@ -599,50 +791,62 @@ export async function dbSaveAttempt(attempt: ExamAttempt): Promise<void> {
       lesson_breakdown: attempt.lessonBreakdown,
       created_at: attempt.createdAt,
     });
-    return;
+    if (!error) return;
   }
 
-  const local = readLocalDb();
-  const idx = local.attempts.findIndex((a) => a.id === attempt.id);
+  const db = await readFallbackDb(sb);
+  const idx = db.attempts.findIndex((a) => a.id === attempt.id);
   if (idx >= 0) {
-    local.attempts[idx] = attempt;
+    db.attempts[idx] = attempt;
   } else {
-    local.attempts.unshift(attempt);
+    db.attempts.unshift(attempt);
   }
-  writeLocalDb(local);
+  await writeFallbackDb(sb, db);
 }
 
-export async function dbGetDuelSnapshot(
+export async function dbGetFullAttemptById(
   attemptId: string
-): Promise<DuelSnapshot | null> {
+): Promise<ExamAttempt | null> {
   const clean = attemptId.trim();
   if (!clean) return null;
 
   const sb = getSupabaseAdmin();
   if (sb) {
-    const { data: row } = await sb
+    const { data: row, error } = await sb
       .from("exam_attempts")
-      .select(
-        "id, student_name, governorate, subject_id, score, total, time_taken_seconds, question_ids"
-      )
+      .select("*")
       .eq("id", clean)
       .maybeSingle();
 
-    if (!row) return null;
-    return {
-      attemptId: row.id,
-      challengerName: row.student_name,
-      governorate: row.governorate,
-      subjectId: row.subject_id,
-      score: row.score,
-      total: row.total,
-      timeTakenSeconds: row.time_taken_seconds,
-      questionIds: row.question_ids || [],
-    };
+    if (!error) {
+      if (!row) return null;
+      return {
+        id: row.id,
+        studentId: row.student_id || undefined,
+        studentName: row.student_name,
+        governorate: row.governorate,
+        stream: row.stream,
+        subjectId: row.subject_id,
+        score: row.score,
+        total: row.total,
+        timeTakenSeconds: row.time_taken_seconds,
+        questionIds: row.question_ids || [],
+        answers: row.answers || {},
+        weakestThreeLessonIds: row.weakest_three_lesson_ids || [],
+        lessonBreakdown: row.lesson_breakdown || [],
+        createdAt: row.created_at,
+      };
+    }
   }
 
-  const local = readLocalDb();
-  const found = local.attempts.find((a) => a.id === clean);
+  const db = await readFallbackDb(sb);
+  return db.attempts.find((a) => a.id === clean) || null;
+}
+
+export async function dbGetDuelSnapshot(
+  attemptId: string
+): Promise<DuelSnapshot | null> {
+  const found = await dbGetFullAttemptById(attemptId);
   if (!found) return null;
   return {
     attemptId: found.id,
@@ -659,44 +863,51 @@ export async function dbGetDuelSnapshot(
 export async function dbGetAllAttempts(): Promise<ExamAttempt[]> {
   const sb = getSupabaseAdmin();
   if (sb) {
-    const { data } = await sb
+    const { data, error } = await sb
       .from("exam_attempts")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(1000);
 
-    return (data || []).map((row) => ({
-      id: row.id,
-      studentId: row.student_id || undefined,
-      studentName: row.student_name,
-      governorate: row.governorate,
-      stream: row.stream,
-      subjectId: row.subject_id,
-      score: row.score,
-      total: row.total,
-      timeTakenSeconds: row.time_taken_seconds,
-      questionIds: row.question_ids || [],
-      answers: row.answers || {},
-      weakestThreeLessonIds: row.weakest_three_lesson_ids || [],
-      lessonBreakdown: row.lesson_breakdown || [],
-      createdAt: row.created_at,
-    }));
+    if (!error && data) {
+      return data.map((row) => ({
+        id: row.id,
+        studentId: row.student_id || undefined,
+        studentName: row.student_name,
+        governorate: row.governorate,
+        stream: row.stream,
+        subjectId: row.subject_id,
+        score: row.score,
+        total: row.total,
+        timeTakenSeconds: row.time_taken_seconds,
+        questionIds: row.question_ids || [],
+        answers: row.answers || {},
+        weakestThreeLessonIds: row.weakest_three_lesson_ids || [],
+        lessonBreakdown: row.lesson_breakdown || [],
+        createdAt: row.created_at,
+      }));
+    }
   }
 
-  return readLocalDb().attempts;
+  const db = await readFallbackDb(sb);
+  return db.attempts;
 }
 
 // --- Payment Requests ---
 export async function dbCreatePaymentRequest(
-  req: PaymentRequest
+  rawReq: PaymentRequest
 ): Promise<void> {
+  const cleanPhone =
+    normalizeEgyptianPhone(rawReq.phone) || rawReq.phone.trim();
+  const req: PaymentRequest = { ...rawReq, phone: cleanPhone };
+
   const sb = getSupabaseAdmin();
   if (sb) {
-    await sb.from("payment_requests").insert({
+    const { error } = await sb.from("payment_requests").insert({
       id: req.id,
       student_id: req.studentId,
       student_name: req.studentName,
-      phone: req.phone,
+      phone: cleanPhone,
       governorate: req.governorate,
       method: req.method,
       sender_reference: req.senderReference,
@@ -705,39 +916,42 @@ export async function dbCreatePaymentRequest(
       status: req.status,
       created_at: req.createdAt,
     });
-    return;
+    if (!error) return;
   }
 
-  const local = readLocalDb();
-  local.payments.unshift(req);
-  writeLocalDb(local);
+  const db = await readFallbackDb(sb);
+  db.payments.unshift(req);
+  await writeFallbackDb(sb, db);
 }
 
 export async function dbGetPayments(): Promise<PaymentRequest[]> {
   const sb = getSupabaseAdmin();
   if (sb) {
-    const { data } = await sb
+    const { data, error } = await sb
       .from("payment_requests")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(500);
 
-    return (data || []).map((row) => ({
-      id: row.id,
-      studentId: row.student_id,
-      studentName: row.student_name,
-      phone: row.phone,
-      governorate: row.governorate,
-      method: row.method,
-      senderReference: row.sender_reference,
-      planName: row.plan_name,
-      amountEgp: Number(row.amount_egp),
-      status: row.status,
-      createdAt: row.created_at,
-    }));
+    if (!error && data) {
+      return data.map((row) => ({
+        id: row.id,
+        studentId: row.student_id,
+        studentName: row.student_name,
+        phone: normalizeEgyptianPhone(row.phone) || row.phone,
+        governorate: row.governorate,
+        method: row.method,
+        senderReference: row.sender_reference,
+        planName: row.plan_name,
+        amountEgp: Number(row.amount_egp),
+        status: row.status,
+        createdAt: row.created_at,
+      }));
+    }
   }
 
-  return readLocalDb().payments;
+  const db = await readFallbackDb(sb);
+  return db.payments;
 }
 
 export async function dbUpdatePaymentStatus(
@@ -746,42 +960,49 @@ export async function dbUpdatePaymentStatus(
 ): Promise<void> {
   const sb = getSupabaseAdmin();
   if (sb) {
-    const { data: updated } = await sb
+    const { data: updated, error } = await sb
       .from("payment_requests")
       .update({ status })
       .eq("id", paymentId)
       .select("student_id, student_name, phone, governorate")
       .maybeSingle();
 
-    if (updated && status === "approved") {
-      await sb.from("students").upsert({
-        id: updated.student_id,
-        name: updated.student_name,
-        phone: updated.phone,
-        governorate: updated.governorate,
-        stream: "science_bio",
-        is_premium: true,
-      });
+    if (!error) {
+      if (updated && status === "approved") {
+        const cleanPhone =
+          normalizeEgyptianPhone(updated.phone) || updated.phone;
+        await sb.from("students").upsert({
+          id: updated.student_id,
+          name: updated.student_name,
+          phone: cleanPhone,
+          governorate: updated.governorate,
+          stream: "science_bio",
+          is_premium: true,
+        });
+      }
+      return;
     }
-    return;
   }
 
-  const local = readLocalDb();
-  const target = local.payments.find((p) => p.id === paymentId);
+  const db = await readFallbackDb(sb);
+  const target = db.payments.find((p) => p.id === paymentId);
   if (target) {
     target.status = status;
+    const cleanPhone = normalizeEgyptianPhone(target.phone) || target.phone;
     if (status === "approved") {
-      const stu = local.students.find(
-        (s) => s.id === target.studentId || s.phone === target.phone
+      const stu = db.students.find(
+        (s) =>
+          s.id === target.studentId ||
+          normalizeEgyptianPhone(s.phone) === cleanPhone
       );
       if (stu) {
         stu.isPremium = true;
       } else {
-        local.students.unshift({
+        db.students.unshift({
           id: target.studentId,
           name: target.studentName,
           email: "",
-          phone: target.phone,
+          phone: cleanPhone,
           governorate: target.governorate,
           stream: "science_bio",
           isPremium: true,
@@ -789,6 +1010,6 @@ export async function dbUpdatePaymentStatus(
         });
       }
     }
-    writeLocalDb(local);
+    await writeFallbackDb(sb, db);
   }
 }
