@@ -185,7 +185,11 @@ function SummariesView() {
                       <span>
                         {lesson.phetUrl
                           ? "معمل PhET + امتحان الدرس"
-                          : "مختبر العربي + امتحان الدرس"}
+                          : subjectId === "arabic"
+                          ? "مختبر العربي + امتحان الدرس"
+                          : subjectId === "english"
+                          ? "تطبيق إنجليزي + امتحان الدرس"
+                          : "تطبيق تفاعلي + امتحان الدرس"}
                       </span>
                       <ArrowLeft className="w-3.5 h-3.5" />
                     </Link>

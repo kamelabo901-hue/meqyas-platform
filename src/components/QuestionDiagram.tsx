@@ -216,13 +216,15 @@ export default function QuestionDiagram({ type }: Props) {
       )}
 
       {type === "wire_stretch_compare" && (
-        <svg viewBox="0 0 350 120" className="w-full max-w-[330px] h-auto">
+        <svg viewBox="0 0 360 125" className="w-full max-w-[340px] h-auto">
           {/* Original Wire */}
-          <rect x="40" y="22" width="120" height="22" rx="11" fill="#93c5fd" stroke="#2563eb" strokeWidth="2.5" />
-          <text x="172" y="38" fill="#0f172a" fontSize="13" fontWeight="800">قبل السحب: L , A</text>
+          <rect x="30" y="22" width="120" height="22" rx="11" fill="#93c5fd" stroke="#2563eb" strokeWidth="2.5" />
+          <text x="72" y="37" fill="#1e3a8a" fontSize="12" fontWeight="900" direction="ltr">L , A</text>
+          <text x="165" y="38" fill="#0f172a" fontSize="13" fontWeight="800">قبل السحب</text>
           {/* Stretched Wire */}
-          <rect x="40" y="72" width="240" height="12" rx="6" fill="#fca5a5" stroke="#dc2626" strokeWidth="2.5" />
-          <text x="95" y="106" fill="#dc2626" fontSize="13" fontWeight="800">بعد السحب: 2L , 0.5A (الحجم ثابت)</text>
+          <rect x="30" y="72" width="240" height="12" rx="6" fill="#fca5a5" stroke="#dc2626" strokeWidth="2.5" />
+          <text x="122" y="106" fill="#dc2626" fontSize="13" fontWeight="900" direction="ltr">L₂ = 2L</text>
+          <text x="188" y="106" fill="#0f172a" fontSize="12" fontWeight="800">بعد السحب (الحجم ثابت)</text>
         </svg>
       )}
 

@@ -56,7 +56,7 @@ function MistakesNotebookContent() {
   );
 
   // Quick Self-Test Quiz Mode from Saved Mistakes
-  const [quizMode, setQuizMode] = useState(false);
+  const [quizMode, setQuizMode] = useState<"off" | "mistakes" | "similar">("off");
   const [quizItems, setQuizItems] = useState<
     Array<{ mistake: SavedMistake; question: Question }>
   >([]);
@@ -133,13 +133,50 @@ function MistakesNotebookContent() {
     ? 0
     : Math.max(0, filteredActive.length - visibleActive.length);
 
+  // Smart "Similar New Questions" pool: pulls UNSEEN questions from the SAME weak lessons (not repeating the same question!)
+  const similarNewItems = useMemo(() => {
+    const weakLessonIds = new Set(visibleActive.map((v) => v.mistake.lessonId));
+    if (weakLessonIds.size === 0) return [];
+    const seenIds = new Set([
+      ...activeMistakes.map((m) => m.questionId),
+      ...masteredMistakes.map((m) => m.questionId),
+    ]);
+    const pool = getAllQuestions().filter(
+      (q) =>
+        weakLessonIds.has(q.lessonId) &&
+        !seenIds.has(q.id) &&
+        (filterSubject === "all" || q.subjectId === filterSubject)
+    );
+    const limit = isPremium ? 15 : 5;
+    return pool.slice(0, limit).map((q) => ({
+      mistake: {
+        questionId: q.id,
+        subject: q.subjectId,
+        lessonId: q.lessonId,
+        chosenOption: -1,
+        correctOption: q.correctIndex,
+        createdAt: new Date().toISOString(),
+      } as SavedMistake,
+      question: q,
+    }));
+  }, [activeMistakes, filterSubject, isPremium, masteredMistakes, visibleActive]);
+
   const startMistakesQuiz = () => {
     if (visibleActive.length === 0) return;
     setQuizItems(visibleActive.slice(0, 15));
     setQIdx(0);
     setChosenOpt(null);
     setMasteredInSession(0);
-    setQuizMode(true);
+    setQuizMode("mistakes");
+  };
+
+  const startSimilarConceptsQuiz = () => {
+    if (similarNewItems.length === 0) return;
+    setQuizItems(similarNewItems);
+    setQIdx(0);
+    setChosenOpt(null);
+    setMasteredInSession(0);
+    setQuizMode("similar");
   };
 
   const currentQuizItem = quizItems[qIdx];
@@ -149,7 +186,9 @@ function MistakesNotebookContent() {
     setChosenOpt(optIdx);
     if (optIdx === currentQuizItem.question.correctIndex) {
       playCorrectSound();
-      markMistakeMastered(currentQuizItem.mistake.questionId);
+      if (quizMode === "mistakes") {
+        markMistakeMastered(currentQuizItem.mistake.questionId);
+      }
       setMasteredInSession((n) => n + 1);
       awardXp(15);
     } else {
@@ -162,28 +201,31 @@ function MistakesNotebookContent() {
       setQIdx((i) => i + 1);
       setChosenOpt(null);
     } else {
-      setQuizMode(false);
+      setQuizMode("off");
       reload();
     }
   };
 
-  if (quizMode && currentQuizItem) {
+  if (quizMode !== "off" && currentQuizItem) {
     const q = currentQuizItem.question;
     return (
       <div className="max-w-lg mx-auto px-4 py-6 pb-20 space-y-5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-black bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full">
-            امتحان من أخطائك • سؤال {qIdx + 1} من {quizItems.length}
+            {quizMode === "similar"
+              ? "أسئلة جديدة على نفس أفكار أخطائك"
+              : "امتحان من أخطائك"}{" "}
+            • سؤال {qIdx + 1} من {quizItems.length}
           </span>
           <button
             type="button"
             onClick={() => {
-              setQuizMode(false);
+              setQuizMode("off");
               reload();
             }}
             className="text-xs font-bold text-slate-500 hover:text-slate-800"
           >
-            خروج للدفتـر
+            خروج للدفتر
           </button>
         </div>
 
@@ -280,14 +322,28 @@ function MistakesNotebookContent() {
         </div>
 
         {visibleActive.length > 0 && (
-          <button
-            type="button"
-            onClick={startMistakesQuiz}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 text-slate-950 font-black text-sm shrink-0 transition"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            <span>امتحن نفسك في أخطائك ({visibleActive.length})</span>
-          </button>
+          <div className="flex flex-col gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={startMistakesQuiz}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 text-slate-950 font-black text-xs sm:text-sm transition whitespace-nowrap"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>امتحن نفسك في أخطائك ({visibleActive.length})</span>
+            </button>
+            {similarNewItems.length > 0 && (
+              <button
+                type="button"
+                onClick={startSimilarConceptsQuiz}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 border-b-4 border-amber-600 text-slate-950 font-black text-xs transition whitespace-nowrap"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>
+                  أسئلة جديدة على نفس الأفكار ({similarNewItems.length})
+                </span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 

@@ -108,6 +108,30 @@ export function splitBidiSegments(
   return result;
 }
 
+const SUBSCRIPT_RE =
+  /([A-Za-zΩΔλμρσητπ]+)_([A-Za-z0-9\u0600-\u06FF]+)/g;
+
+function renderFormattedText(text: string): React.ReactNode {
+  if (!text.includes("_")) return text;
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(SUBSCRIPT_RE)) {
+    const start = m.index ?? 0;
+    if (start > last) parts.push(text.slice(last, start));
+    parts.push(
+      <React.Fragment key={start}>
+        {m[1]}
+        <sub className="text-[0.72em] font-bold align-baseline relative top-[0.2em]">
+          {m[2]}
+        </sub>
+      </React.Fragment>
+    );
+    last = start + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts.length > 0 ? parts : text;
+}
+
 export default function BidiText({
   text,
   className,
@@ -130,7 +154,7 @@ export default function BidiText({
           className || ""
         }`.trim()}
       >
-        {segments[0].text}
+        {renderFormattedText(segments[0].text)}
       </span>
     );
   }
@@ -139,7 +163,11 @@ export default function BidiText({
     <span className={className}>
       {segments.map((seg, i) => {
         if (!seg.ltr) {
-          return <React.Fragment key={i}>{seg.text}</React.Fragment>;
+          return (
+            <React.Fragment key={i}>
+              {renderFormattedText(seg.text)}
+            </React.Fragment>
+          );
         }
         const isShortAtomic = seg.text.length <= 14 && !seg.text.includes(" ");
         return (
@@ -149,7 +177,7 @@ export default function BidiText({
             style={LTR_ISOLATE_STYLE}
             className={isShortAtomic ? "whitespace-nowrap" : undefined}
           >
-            {seg.text}
+            {renderFormattedText(seg.text)}
           </span>
         );
       })}

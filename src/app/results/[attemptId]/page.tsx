@@ -141,9 +141,14 @@ export default function ResultsDiagnosisPage() {
         });
       }
     }
+    const minPodiumScore =
+      ranking && ranking.rank > 5
+        ? Math.max(attempt.score, useBenchmark ? 18 : attempt.score)
+        : 0;
     const entries = Array.from(bestByStudent.values()).filter(
       (e) =>
         !/تجريبي|اختبار كيو|^طالب$/.test(e.name.trim()) &&
+        e.score >= minPodiumScore &&
         (!e.isMe || (ranking ? ranking.rank <= 5 : true))
     );
     const fallbackSeeds = [
@@ -154,14 +159,14 @@ export default function ResultsDiagnosisPage() {
       { name: "زياد ح.", score: 18, total: 20, isMe: false },
     ];
     for (const seed of fallbackSeeds) {
-      if (entries.length >= 6) break;
+      if (entries.length >= 5) break;
       if (!entries.some((e) => e.name === seed.name)) {
         entries.push(seed);
       }
     }
     entries.sort((a, b) => b.score - a.score);
     return entries.slice(0, 5);
-  }, [allAttempts, attempt, ranking]);
+  }, [allAttempts, attempt, ranking, useBenchmark]);
 
   if (loading) {
     return (
@@ -804,11 +809,22 @@ export default function ResultsDiagnosisPage() {
                   const bWrong = attempt.answers[b.id] !== b.correctIndex ? 0 : 1;
                   return aWrong - bWrong;
                 });
-                const freeLimit = isPremium ? ordered.length : 5;
+                // Unlock ALL 20 explanations on the student's very first diagnostic exam to prove quality!
+                const myAttemptsList = getMyAttempts();
+                const isFirstExamEver =
+                  myAttemptsList.length <= 1 ||
+                  myAttemptsList[myAttemptsList.length - 1]?.id === attempt.id;
+                const freeLimit =
+                  isPremium || isFirstExamEver ? ordered.length : 5;
                 const lockedRest = Math.max(0, ordered.length - freeLimit);
 
                 return (
                   <>
+                    {!isPremium && isFirstExamEver && (
+                      <div className="px-4 py-2.5 bg-emerald-50 border-b border-emerald-200 text-[11px] font-black text-emerald-900">
+                        🎁 هدية أول امتحان تشخيصي: كل الـ {ordered.length} تفسير مفتوحة مجاناً بالكامل عشان تتحقق من دقة الشرح بنفسك!
+                      </div>
+                    )}
                     {ordered.slice(0, freeLimit).map((q, idx) => {
                       const studentAns = attempt.answers[q.id];
                       const isCorrect = studentAns === q.correctIndex;
