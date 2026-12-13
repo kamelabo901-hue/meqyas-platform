@@ -215,12 +215,14 @@ function ExamRunner() {
       if (isSaving) return;
       setIsSaving(true);
       try {
-        const cleanPhone = normalizeEgyptianPhone(phone) || phone.trim();
         const existing = getCurrentStudent();
+        const cleanPhone =
+          normalizeEgyptianPhone(phone) || phone.trim() || existing?.phone || "";
         const studentId = existing?.id || `stu-${Date.now()}`;
         const profile = {
+          ...(existing || {}),
           id: studentId,
-          name: name.trim() || "طالب مِقياس",
+          name: name.trim() || existing?.name || "طالب مِقياس",
           email: existing?.email || `${studentId}@meqyas.local`,
           phone: cleanPhone,
           governorate,
@@ -317,8 +319,13 @@ function ExamRunner() {
 
   const handleRequestFinish = useCallback(() => {
     const existing = getCurrentStudent();
-    if (existing && existing.phone) {
-      finalizeAndSaveAttempt(existing.name, existing.phone);
+    const isSignedIn = Boolean(
+      existing &&
+        (existing.phone ||
+          (existing.email && !existing.email.endsWith("@meqyas.local")))
+    );
+    if (isSignedIn && existing) {
+      finalizeAndSaveAttempt(existing.name, existing.phone || "");
     } else {
       setShowLeadGate(true);
     }
@@ -332,7 +339,7 @@ function ExamRunner() {
           clearInterval(timer);
           if (!autoSubmittedRef.current) {
             autoSubmittedRef.current = true;
-            setShowLeadGate(true);
+            handleRequestFinish();
           }
           return 0;
         }
@@ -340,7 +347,7 @@ function ExamRunner() {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [questions.length, showLeadGate]);
+  }, [handleRequestFinish, questions.length, showLeadGate]);
 
   const formattedTime = useMemo(() => {
     const mins = Math.floor(secondsLeft / 60);

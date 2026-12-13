@@ -369,8 +369,10 @@ export default function ResultsDiagnosisPage() {
         </p>
       </div>
 
-      {/* Optional Phone-Save Card if Student Skipped the Modal */}
-      {(!student?.phone || quickSaved) && (
+      {/* Optional Phone-Save Card ONLY if Student is a Guest (not signed in with Google or Phone) */}
+      {((!student?.phone &&
+        !(student?.email && !student.email.endsWith("@meqyas.local"))) ||
+        quickSaved) && (
         <div className="rounded-3xl bg-white border-2 border-emerald-200 p-4 sm:p-5 shadow-sm space-y-3">
           {quickSaved ? (
             <p className="text-xs sm:text-sm font-black text-emerald-700 flex items-center gap-1.5">
