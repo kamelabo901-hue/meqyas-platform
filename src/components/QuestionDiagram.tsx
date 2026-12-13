@@ -222,6 +222,113 @@ export default function QuestionDiagram({ type }: Props) {
           <text x="95" y="106" fill="#dc2626" fontSize="13" fontWeight="800">بعد السحب: 2L , 0.5A (الحجم ثابت)</text>
         </svg>
       )}
+
+      {type === "vi_graph_wires" && (
+        <svg viewBox="0 0 340 185" className="w-full max-w-[330px] h-auto">
+          <line x1="45" y1="155" x2="310" y2="155" stroke="#0f172a" strokeWidth="2.5" />
+          <line x1="45" y1="20" x2="45" y2="155" stroke="#0f172a" strokeWidth="2.5" />
+          <text x="18" y="28" fill="#0f172a" fontSize="13" fontWeight="900">V (V)</text>
+          <text x="295" y="175" fill="#0f172a" fontSize="13" fontWeight="900">I (A)</text>
+          {/* Wire X at 60 deg */}
+          <line x1="45" y1="155" x2="125" y2="25" stroke="#dc2626" strokeWidth="3" />
+          <text x="130" y="34" fill="#dc2626" fontSize="13" fontWeight="900">سلك X (60°)</text>
+          {/* Wire Y at 30 deg */}
+          <line x1="45" y1="155" x2="275" y2="75" stroke="#2563eb" strokeWidth="3" />
+          <text x="225" y="68" fill="#2563eb" fontSize="13" fontWeight="900">سلك Y (30°)</text>
+          <path d="M95,155 A50,50 0 0,0 88,139" fill="none" stroke="#2563eb" strokeWidth="2" />
+          <text x="102" y="148" fill="#2563eb" fontSize="11" fontWeight="800">30°</text>
+          <path d="M75,155 A30,30 0 0,0 60,129" fill="none" stroke="#dc2626" strokeWidth="2" />
+          <text x="64" y="124" fill="#dc2626" fontSize="11" fontWeight="800">60°</text>
+        </svg>
+      )}
+
+      {type === "battery_vi_graph" && (
+        <svg viewBox="0 0 340 185" className="w-full max-w-[330px] h-auto">
+          <line x1="50" y1="150" x2="310" y2="150" stroke="#0f172a" strokeWidth="2.5" />
+          <line x1="50" y1="20" x2="50" y2="150" stroke="#0f172a" strokeWidth="2.5" />
+          <text x="14" y="28" fill="#0f172a" fontSize="13" fontWeight="900">V (V)</text>
+          <text x="292" y="172" fill="#0f172a" fontSize="13" fontWeight="900">I (A)</text>
+          {/* Downward line from (0,12V) to (6A,0) */}
+          <line x1="50" y1="35" x2="260" y2="150" stroke="#2563eb" strokeWidth="3.5" />
+          <circle cx="50" cy="35" r="4.5" fill="#dc2626" />
+          <circle cx="260" cy="150" r="4.5" fill="#dc2626" />
+          <text x="16" y="40" fill="#dc2626" fontSize="13" fontWeight="900">12</text>
+          <text x="255" y="170" fill="#dc2626" fontSize="13" fontWeight="900">6</text>
+          <text x="135" y="65" fill="#2563eb" fontSize="12" fontWeight="800">V = VB - I·r</text>
+        </svg>
+      )}
+
+      {type === "faraday_flux_graph" && (
+        <svg viewBox="0 0 350 185" className="w-full max-w-[340px] h-auto">
+          <line x1="45" y1="150" x2="325" y2="150" stroke="#0f172a" strokeWidth="2.5" />
+          <line x1="45" y1="20" x2="45" y2="150" stroke="#0f172a" strokeWidth="2.5" />
+          <text x="10" y="28" fill="#0f172a" fontSize="12" fontWeight="900">Φ (Wb)</text>
+          <text x="305" y="170" fill="#0f172a" fontSize="12" fontWeight="900">t (s)</text>
+          {/* Trapezoid: (0,0)->(2,0.4)->(4,0.4)->(5,0) */}
+          <polyline points="45,150 145,45 245,45 295,150" fill="none" stroke="#16a34a" strokeWidth="3.5" />
+          <line x1="145" y1="45" x2="145" y2="150" stroke="#94a3b8" strokeDasharray="4 4" />
+          <line x1="245" y1="45" x2="245" y2="150" stroke="#94a3b8" strokeDasharray="4 4" />
+          <text x="140" y="168" fill="#0f172a" fontSize="12" fontWeight="800">2</text>
+          <text x="240" y="168" fill="#0f172a" fontSize="12" fontWeight="800">4</text>
+          <text x="290" y="168" fill="#0f172a" fontSize="12" fontWeight="800">5</text>
+          <text x="14" y="50" fill="#16a34a" fontSize="12" fontWeight="900">0.4</text>
+          <text x="82" y="88" fill="#2563eb" fontSize="11" fontWeight="800">AB</text>
+          <text x="188" y="38" fill="#dc2626" fontSize="11" fontWeight="800">BC</text>
+          <text x="274" y="92" fill="#7c3aed" fontSize="11" fontWeight="800">CD</text>
+        </svg>
+      )}
+
+      {type === "photoelectric_ke_graph" && (
+        <svg viewBox="0 0 340 190" className="w-full max-w-[330px] h-auto">
+          <line x1="55" y1="120" x2="315" y2="120" stroke="#0f172a" strokeWidth="2.5" />
+          <line x1="55" y1="18" x2="55" y2="180" stroke="#0f172a" strokeWidth="2.5" />
+          <text x="10" y="28" fill="#0f172a" fontSize="12" fontWeight="900">KE</text>
+          <text x="298" y="138" fill="#0f172a" fontSize="12" fontWeight="900">ν (Hz)</text>
+          {/* Dashed extension below axis */}
+          <line x1="55" y1="168" x2="145" y2="120" stroke="#94a3b8" strokeWidth="2.5" strokeDasharray="5 4" />
+          {/* Solid line above threshold */}
+          <line x1="145" y1="120" x2="285" y2="45" stroke="#dc2626" strokeWidth="3.5" />
+          <circle cx="145" cy="120" r="4.5" fill="#2563eb" />
+          <circle cx="55" cy="168" r="4.5" fill="#dc2626" />
+          <text x="138" y="140" fill="#2563eb" fontSize="12" fontWeight="900">νc</text>
+          <text x="15" y="172" fill="#dc2626" fontSize="12" fontWeight="900">-Ew</text>
+          <text x="200" y="55" fill="#dc2626" fontSize="11" fontWeight="800">الميل = ثابت بلانك h</text>
+        </svg>
+      )}
+
+      {type === "chem_equilibrium_graph" && (
+        <svg viewBox="0 0 350 185" className="w-full max-w-[340px] h-auto">
+          <line x1="45" y1="155" x2="325" y2="155" stroke="#0f172a" strokeWidth="2.5" />
+          <line x1="45" y1="20" x2="45" y2="155" stroke="#0f172a" strokeWidth="2.5" />
+          <text x="8" y="28" fill="#0f172a" fontSize="11" fontWeight="900">التركيز</text>
+          <text x="295" y="173" fill="#0f172a" fontSize="11" fontWeight="900">الزمن t</text>
+          {/* Vertical dashed line at t1 */}
+          <line x1="165" y1="25" x2="165" y2="155" stroke="#dc2626" strokeDasharray="4 4" strokeWidth="2" />
+          <text x="158" y="172" fill="#dc2626" fontSize="12" fontWeight="900">t₁</text>
+          {/* Spike in N2 then gradual drop */}
+          <path d="M55,80 L165,80 L165,35 Q220,58 310,60" fill="none" stroke="#2563eb" strokeWidth="3" />
+          <text x="275" y="52" fill="#2563eb" fontSize="11" fontWeight="900">N₂</text>
+          {/* Gradual rise in NH3 */}
+          <path d="M55,125 L165,125 Q220,102 310,98" fill="none" stroke="#16a34a" strokeWidth="3" />
+          <text x="272" y="92" fill="#16a34a" fontSize="11" fontWeight="900">NH₃</text>
+        </svg>
+      )}
+
+      {type === "chem_titration_ph_curve" && (
+        <svg viewBox="0 0 340 185" className="w-full max-w-[330px] h-auto">
+          <line x1="45" y1="155" x2="315" y2="155" stroke="#0f172a" strokeWidth="2.5" />
+          <line x1="45" y1="20" x2="45" y2="155" stroke="#0f172a" strokeWidth="2.5" />
+          <text x="14" y="28" fill="#0f172a" fontSize="12" fontWeight="900">pH</text>
+          <text x="255" y="174" fill="#0f172a" fontSize="11" fontWeight="900">حجم NaOH</text>
+          {/* pH = 7 reference */}
+          <line x1="45" y1="90" x2="305" y2="90" stroke="#94a3b8" strokeDasharray="4 4" />
+          <text x="25" y="94" fill="#64748b" fontSize="11" fontWeight="800">7</text>
+          {/* S-curve with equivalence point at pH ~ 8.8 */}
+          <path d="M55,130 C115,125 160,118 175,72 C185,40 225,35 300,32" fill="none" stroke="#7c3aed" strokeWidth="3.5" />
+          <circle cx="175" cy="72" r="4.5" fill="#dc2626" />
+          <text x="184" y="75" fill="#dc2626" fontSize="11" fontWeight="900">نقطة التكافؤ (pH ≈ 8.8)</text>
+        </svg>
+      )}
     </div>
   );
 }

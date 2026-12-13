@@ -18,6 +18,8 @@ import {
 import { ENGLISH_LESSONS, ENGLISH_QUESTIONS } from "./englishSeed";
 import { BIOLOGY_LESSONS, BIOLOGY_QUESTIONS } from "./biologySeed";
 import { MATH_LESSONS, MATH_QUESTIONS } from "./mathSeed";
+import { PHYSICS_MINISTRY_QUESTIONS } from "./physicsMinistryPack";
+import { CHEMISTRY_MINISTRY_QUESTIONS } from "./chemistryMinistryPack";
 
 export const BASE_LESSONS: Lesson[] = [
   ...PHYSICS_LESSONS,
@@ -34,8 +36,10 @@ export const BASE_LESSONS: Lesson[] = [
 export const BASE_QUESTIONS: Question[] = [
   ...PHYSICS_QUESTIONS,
   ...PHYSICS_QUESTIONS_PART2,
+  ...PHYSICS_MINISTRY_QUESTIONS,
   ...CHEMISTRY_QUESTIONS,
   ...CHEMISTRY_QUESTIONS_PART2,
+  ...CHEMISTRY_MINISTRY_QUESTIONS,
   ...ARABIC_QUESTIONS,
   ...ARABIC_QUESTIONS_PART2,
   ...ENGLISH_QUESTIONS,

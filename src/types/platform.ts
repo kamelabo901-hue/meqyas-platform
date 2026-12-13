@@ -52,7 +52,13 @@ export type QuestionDiagramType =
   | "two_wires_neutral"
   | "rlc_series_circuit"
   | "catalyst_energy_graph"
-  | "wire_stretch_compare";
+  | "wire_stretch_compare"
+  | "vi_graph_wires"
+  | "battery_vi_graph"
+  | "faraday_flux_graph"
+  | "photoelectric_ke_graph"
+  | "chem_equilibrium_graph"
+  | "chem_titration_ph_curve";
 
 export interface Question {
   id: string;
