@@ -20,6 +20,12 @@ import { BIOLOGY_LESSONS, BIOLOGY_QUESTIONS } from "./biologySeed";
 import { MATH_LESSONS, MATH_QUESTIONS } from "./mathSeed";
 import { PHYSICS_MINISTRY_QUESTIONS } from "./physicsMinistryPack";
 import { CHEMISTRY_MINISTRY_QUESTIONS } from "./chemistryMinistryPack";
+import { BIOLOGY_MINISTRY_QUESTIONS } from "./biologyMinistryPack";
+import { MATH_MINISTRY_QUESTIONS } from "./mathMinistryPack";
+import { ARABIC_MINISTRY_QUESTIONS } from "./arabicMinistryPack";
+import { ENGLISH_MINISTRY_QUESTIONS } from "./englishMinistryPack";
+import { PHYSICS_EXPANSION_QUESTIONS } from "./physicsExpansionPack";
+import { CHEMISTRY_EXPANSION_QUESTIONS } from "./chemistryExpansionPack";
 
 export const BASE_LESSONS: Lesson[] = [
   ...PHYSICS_LESSONS,
@@ -37,14 +43,20 @@ export const BASE_QUESTIONS: Question[] = [
   ...PHYSICS_QUESTIONS,
   ...PHYSICS_QUESTIONS_PART2,
   ...PHYSICS_MINISTRY_QUESTIONS,
+  ...PHYSICS_EXPANSION_QUESTIONS,
   ...CHEMISTRY_QUESTIONS,
   ...CHEMISTRY_QUESTIONS_PART2,
   ...CHEMISTRY_MINISTRY_QUESTIONS,
+  ...CHEMISTRY_EXPANSION_QUESTIONS,
   ...ARABIC_QUESTIONS,
   ...ARABIC_QUESTIONS_PART2,
+  ...ARABIC_MINISTRY_QUESTIONS,
   ...ENGLISH_QUESTIONS,
+  ...ENGLISH_MINISTRY_QUESTIONS,
   ...BIOLOGY_QUESTIONS,
+  ...BIOLOGY_MINISTRY_QUESTIONS,
   ...MATH_QUESTIONS,
+  ...MATH_MINISTRY_QUESTIONS,
 ];
 
 export function getSubjectMeta(subjectId: SubjectId) {

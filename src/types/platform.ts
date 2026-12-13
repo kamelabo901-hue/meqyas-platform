@@ -65,7 +65,7 @@ export interface Question {
   subjectId: SubjectId;
   lessonId: string;
   phase: "diagnostic" | "remedial";
-  difficulty: "easy" | "medium" | "trap";
+  difficulty: "easy" | "medium" | "hard" | "trap";
   text: string;
   diagram?: QuestionDiagramType;
   options: string[];
