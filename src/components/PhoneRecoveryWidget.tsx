@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, KeyRound, Lock, Phone } from "lucide-react";
 import { recoverAccountByPhone } from "@/lib/platformStore";
+import { isValidEgyptianMobile } from "@/lib/phoneUtils";
 
 interface Props {
   onRecovered?: () => void;
@@ -18,7 +19,13 @@ export default function PhoneRecoveryWidget({ onRecovered }: Props) {
 
   const handleRecover = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (phone.trim().length < 10) return;
+    if (!isValidEgyptianMobile(phone)) {
+      setMsg({
+        ok: false,
+        text: "اكتب رقم موبايل مصري حقيقي وصحيح (١١ رقم يبدأ بـ 010 أو 011 أو 012 أو 015).",
+      });
+      return;
+    }
     setLoading(true);
     setMsg(null);
     const res = await recoverAccountByPhone(phone, pin);

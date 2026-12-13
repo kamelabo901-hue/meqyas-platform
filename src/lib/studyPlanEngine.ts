@@ -369,7 +369,8 @@ export function shiftIncompleteTasksOneDay(plan: StudyPlan): StudyPlan {
 
 export function formatStudyPlanForWhatsapp(
   plan: StudyPlan,
-  studentName?: string
+  studentName?: string,
+  isPremium: boolean = false
 ): string {
   const lines: string[] = [
     `📅 خطة إنقاذ ٧ أيام${studentName ? ` لـ ${studentName}` : ""} على منصة «مِقياس»:`,
@@ -382,12 +383,24 @@ export function formatStudyPlanForWhatsapp(
     }`,
     "",
   ];
-  for (const day of plan.days) {
+  const visibleDays = isPremium
+    ? plan.days
+    : plan.days.filter((d) => d.dayNumber <= 2);
+
+  for (const day of visibleDays) {
     lines.push(`▪️ اليوم ${day.dayNumber} (${day.weekdayLabel} ${day.dateISO}):`);
     for (const t of day.tasks) {
       lines.push(`  ${t.completed ? "✅" : "⬜"} ${t.title} (${t.durationMinutes} د)`);
     }
   }
+
+  if (!isPremium && plan.days.length > 2) {
+    lines.push("");
+    lines.push(
+      `🔒 باقي أيام الخطة (اليوم ٣ إلى ${plan.days.length}) متاحة لمشتركي VIP على مِقياس.`
+    );
+  }
+
   lines.push("");
   lines.push("مِقياس ٣ ثانوي — مش بتشرح، بتقيس.");
   return lines.join("\n");

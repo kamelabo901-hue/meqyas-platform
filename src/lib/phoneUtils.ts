@@ -47,7 +47,27 @@ export function normalizeEgyptianPhone(raw: string): string {
   return digits;
 }
 
+const BLOCKED_DUMMY_PHONES = new Set([
+  "01000000000",
+  "01111111111",
+  "01222222222",
+  "01555555555",
+  "01012345678",
+  "01112345678",
+  "01212345678",
+  "01512345678",
+  "01098765432",
+  "01234567890",
+]);
+
 export function isValidEgyptianMobile(raw: string): boolean {
   const clean = normalizeEgyptianPhone(raw);
-  return /^01[0125]\d{8}$/.test(clean);
+  if (!/^01[0125]\d{8}$/.test(clean)) return false;
+  if (BLOCKED_DUMMY_PHONES.has(clean)) return false;
+  // Reject 7+ identical consecutive digits (e.g. 01000000001, 01299999999)
+  if (/(\d)\1{6,}/.test(clean)) return false;
+  // Reject ascending/descending 8-digit subscriber tails (e.g. 12345678, 87654321)
+  const tail = clean.slice(3);
+  if ("0123456789".includes(tail) || "9876543210".includes(tail)) return false;
+  return true;
 }

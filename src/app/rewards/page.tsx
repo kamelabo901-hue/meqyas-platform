@@ -261,7 +261,12 @@ export default function RewardsPage() {
                 <span className="text-emerald-700">✓ مفتوحة في حسابك الآن</span>
               ) : (
                 <span className="text-slate-500">
-                  متبقي {Math.max(1, m.target - refCount)} أصدقاء
+                  {(() => {
+                    const left = Math.max(1, m.target - refCount);
+                    if (left === 1) return "متبقي صديق واحد";
+                    if (left === 2) return "متبقي صديقان";
+                    return `متبقي ${left} أصدقاء`;
+                  })()}
                 </span>
               )}
             </div>

@@ -9,8 +9,10 @@ import {
   dbGetStudentReferralStats,
   dbRecordReferralIfEligible,
   dbRecoverStudentByPhone,
+  dbRegisterContest,
   dbSaveAttempt,
   dbUpsertStudent,
+  ServerContestRegistration,
 } from "@/lib/serverDb";
 import {
   ExamAttempt,
@@ -89,10 +91,11 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
-      action: "save_attempt" | "submit_payment";
+      action: "save_attempt" | "submit_payment" | "contest_register";
       student?: StudentProfile;
       attempt?: ExamAttempt;
       payment?: PaymentRequest;
+      contestRegistration?: ServerContestRegistration;
     };
 
     if (body.action === "save_attempt") {
@@ -119,6 +122,13 @@ export async function POST(req: Request) {
       }
       await dbCreatePaymentRequest(body.payment);
       return NextResponse.json({ ok: true });
+    }
+
+    if (body.action === "contest_register" && body.contestRegistration) {
+      const result = await dbRegisterContest(body.contestRegistration);
+      return NextResponse.json(result, {
+        status: result.ok ? 200 : result.duplicate ? 409 : 400,
+      });
     }
 
     return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });

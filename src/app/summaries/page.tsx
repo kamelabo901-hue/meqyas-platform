@@ -65,7 +65,7 @@ function SummariesView() {
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-extrabold bg-amber-100 text-amber-900 px-3 py-1 rounded-full">
             <BookOpen className="w-3.5 h-3.5" />
-            مكتبة الفيديوهات والمذكرات وPhET
+            مكتبة الفيديوهات والمذكرات ومحاكاة PhET
           </span>
           <h1 className="text-xl sm:text-3xl font-black text-slate-900 mt-2">
             فيديوهات المدرسين + مذكرات التريكات والقوانين

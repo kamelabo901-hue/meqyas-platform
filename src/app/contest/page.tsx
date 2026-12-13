@@ -264,14 +264,16 @@ export default function ContestPage() {
     return () => clearInterval(timer);
   }, [inExam]);
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (fullName.trim().length < 4) {
       setRegError("اكتب اسمك الكامل (ثنائي على الأقل) لتأكيد الجائزة.");
       return;
     }
     if (!isValidEgyptianMobile(phone)) {
-      setRegError("اكتب رقم واتساب مصري صحيح (١١ رقم يبدأ بـ 01).");
+      setRegError(
+        "اكتب رقم واتساب مصري حقيقي وصحيح (١١ رقم يبدأ بـ 010 أو 011 أو 012 أو 015)."
+      );
       return;
     }
     const cleanPhone = normalizeEgyptianPhone(phone);
@@ -295,6 +297,35 @@ export default function ContestPage() {
       governorate,
       registeredAt: new Date().toISOString(),
     };
+
+    // Server-side duplicate check across all devices & sessions
+    try {
+      const res = await fetch("/api/public/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "contest_register",
+          contestRegistration: newReg,
+        }),
+      });
+      if (res.status === 409) {
+        const data = (await res.json()) as { existing?: ContestRegistration };
+        setRegError(
+          "الرقم ده مسجّل بالفعل في المسابقة من قبل — غير مسموح بتكرار الحجز."
+        );
+        if (data.existing) {
+          setMyReg(data.existing);
+        }
+        return;
+      }
+      if (res.status === 400) {
+        setRegError("رقم الواتساب غير صالح — تأكد من كتابة رقم مصري حقيقي.");
+        return;
+      }
+    } catch {
+      // Offline fallback to local storage
+    }
+
     writeJson(REG_KEY, [newReg, ...regs]);
     setMyReg(newReg);
     setRegError("");

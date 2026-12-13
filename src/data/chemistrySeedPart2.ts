@@ -4,7 +4,7 @@ export const CHEMISTRY_LESSONS_PART2: Lesson[] = [
   {
     id: "chem-l6",
     subjectId: "chemistry",
-    chapterTitle: "الباب الثالث: الاتزان الكيميائي",
+    chapterTitle: "الباب الثالث (الجزء ١): الاتزان الكيميائي",
     title: "معدل التفاعل وقاعدة لوشاتيليه وثابت الاتزان (Kc & Kp)",
     shortDesc: "العوامل المؤثرة على سرعة التفاعل وموضع الاتزان وتأثير الحرارة والضغط والتركيز",
     teacherName: "م/ خالد صقر — Khaled Sakr",
@@ -27,7 +27,7 @@ export const CHEMISTRY_LESSONS_PART2: Lesson[] = [
   {
     id: "chem-l7",
     subjectId: "chemistry",
-    chapterTitle: "الباب الثالث: الاتزان الأيوني",
+    chapterTitle: "الباب الثالث (الجزء ٢): الاتزان الأيوني",
     title: "قانون استفالد والأس الهيدروجيني (pH) والتميؤ وحاصل الإذابة (Ksp)",
     shortDesc: "تأين الإلكتروليتات الضعيفة، حسابات pH و pOH، تميؤ الأملاح، وذوبانية الرواسب",
     teacherName: "م/ خالد صقر — Khaled Sakr",
@@ -73,7 +73,7 @@ export const CHEMISTRY_LESSONS_PART2: Lesson[] = [
   {
     id: "chem-l9",
     subjectId: "chemistry",
-    chapterTitle: "الباب الخامس: الكيمياء العضوية (الهيدروكربونات)",
+    chapterTitle: "الباب الخامس (الجزء ١): الكيمياء العضوية (الهيدروكربونات)",
     title: "الألكانات والألكينات والألكاينات والبنزين العطري والأيزوميرزم",
     shortDesc: "التسمية بنظام الأيوباك IUPAC، قاعدة ماركونيكوف، البلمرة، وتفاعلات البنزين",
     teacherName: "م/ خالد صقر — Khaled Sakr",
@@ -96,7 +96,7 @@ export const CHEMISTRY_LESSONS_PART2: Lesson[] = [
   {
     id: "chem-l10",
     subjectId: "chemistry",
-    chapterTitle: "الباب الخامس: مشتقات الهيدروكربونات",
+    chapterTitle: "الباب الخامس (الجزء ٢): مشتقات الهيدروكربونات",
     title: "الكحولات والفينولات والأحماض الكربوكسيلية والإسترات",
     shortDesc: "أكسدة الكحولات (أولي، ثانوي، ثالثي)، الحامضية، القسطرة، الأسبرين وزيت المروخ",
     teacherName: "م/ خالد صقر — Khaled Sakr",
@@ -137,7 +137,7 @@ export const CHEMISTRY_QUESTIONS_PART2: Question[] = [
     lessonId: "chem-l6",
     phase: "diagnostic",
     difficulty: "medium",
-    text: "في التفاعل المتزن: H₂(g) + I₂(g) ⇌ 2HI(g)؛ عند زيادة الضغط الكلي بتقليل حجم الإناء فإن موضع الاتزان...",
+    text: "في التفاعل المتزن: H₂(g) + I₂(g) ⇌ 2HI(g) ، عند زيادة الضغط الكلي بتقليل حجم الإناء فإن موضع الاتزان...",
     options: ["ينزاح في الاتجاه الطردي", "ينزاح في الاتجاه العكسي", "لا يتأثر لتساوي عدد مولات الغازات في الطرفين", "يتوقف التفاعل"],
     correctIndex: 2,
     explanation: "مجموع مولات الغازات في المتفاعلات (1 + 1 = 2 مول) يساوي مولات النواتج (2 مول)، فلا يتأثر الاتزان بتغير الضغط.",
@@ -228,7 +228,12 @@ export const CHEMISTRY_QUESTIONS_PART2: Question[] = [
     phase: "diagnostic",
     difficulty: "easy",
     text: "محلول مائي قيمة pOH له تساوي 4 عند 25°C، تكون قيمة pH له ونوع المحلول...",
-    options: ["pH = 4 (حامضي)", "pH = 10 (قاعدي)", "pH = 7 (متعادل)", "pH = 14 (حامضي قوي)"],
+    options: [
+      "حامضي (pH = 4)",
+      "قاعدي (pH = 10)",
+      "متعادل (pH = 7)",
+      "حامضي قوي (pH = 14)",
+    ],
     correctIndex: 1,
     explanation: "pH = 14 - pOH = 14 - 4 = 10، وبما أن pH > 7 فالمحلول قاعدي.",
   },

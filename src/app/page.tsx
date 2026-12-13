@@ -440,8 +440,13 @@ function HomeContent() {
                             {locked ? (
                               <>
                                 <Lock className="w-2.5 h-2.5 text-amber-600" />
-                                VIP
+                                VIP •{" "}
+                                {ch.questionCount > 20
+                                  ? `٢٠ من بنك ${ch.questionCount}`
+                                  : `${ch.questionCount} سؤال`}
                               </>
+                            ) : ch.questionCount > 20 ? (
+                              `٢٠ سؤال من بنك ${ch.questionCount}`
                             ) : (
                               `${ch.questionCount} سؤال`
                             )}
@@ -509,7 +514,14 @@ function HomeContent() {
             </button>
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500">
               <Clock3 className="h-3.5 w-3.5" />
-              ٢٠ سؤال · ١٥ دقيقة · مجاني
+              {examMode === "chapter" && subjectChapters[activeChapterIdx]
+                ? (() => {
+                    const cnt = subjectChapters[activeChapterIdx].questionCount;
+                    return cnt > 20
+                      ? `٢٠ سؤال عشوائي من بنك ${cnt} سؤال · ١٥ دقيقة`
+                      : `${cnt} سؤال متخصص على الباب · ١٥ دقيقة`;
+                  })()
+                : "٢٠ سؤال · ١٥ دقيقة · مجاني"}
             </p>
           </section>
 

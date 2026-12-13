@@ -94,12 +94,17 @@ function MistakesNotebookContent() {
       );
   }, [allQuestionsMap, filterSubject, masteredMistakes]);
 
+  // Enforce free 5-mistake quota cumulatively (active + mastered) so free users can't cycle 5-by-5 infinitely
+  const remainingFreeSlots = Math.max(
+    0,
+    FREE_MISTAKES_LIMIT - masteredMistakes.length
+  );
   const visibleActive = isPremium
     ? filteredActive
-    : filteredActive.slice(0, FREE_MISTAKES_LIMIT);
+    : filteredActive.slice(0, remainingFreeSlots);
   const lockedCount = isPremium
     ? 0
-    : Math.max(0, filteredActive.length - FREE_MISTAKES_LIMIT);
+    : Math.max(0, filteredActive.length - visibleActive.length);
 
   const startMistakesQuiz = () => {
     if (visibleActive.length === 0) return;

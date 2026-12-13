@@ -91,8 +91,16 @@ export default function BidiText({
   const segments = splitBidiSegments(text);
 
   if (segments.length === 1 && segments[0].ltr) {
+    const isShortAtomic =
+      segments[0].text.length <= 14 && !segments[0].text.includes(" ");
     return (
-      <span dir="ltr" style={LTR_ISOLATE_STYLE} className={className}>
+      <span
+        dir="ltr"
+        style={LTR_ISOLATE_STYLE}
+        className={`${isShortAtomic ? "whitespace-nowrap" : ""} ${
+          className || ""
+        }`.trim()}
+      >
         {segments[0].text}
       </span>
     );
@@ -100,15 +108,24 @@ export default function BidiText({
 
   return (
     <span className={className}>
-      {segments.map((seg, i) =>
-        seg.ltr ? (
-          <span key={i} dir="ltr" style={LTR_ISOLATE_STYLE}>
+      {segments.map((seg, i) => {
+        if (!seg.ltr) {
+          return <React.Fragment key={i}>{seg.text}</React.Fragment>;
+        }
+        // Prevent single chemical tokens like 2NH₃(g) or -2 from breaking across lines,
+        // while keeping long multi-term equations regular inline so they wrap naturally.
+        const isShortAtomic = seg.text.length <= 14 && !seg.text.includes(" ");
+        return (
+          <span
+            key={i}
+            dir="ltr"
+            style={LTR_ISOLATE_STYLE}
+            className={isShortAtomic ? "whitespace-nowrap" : undefined}
+          >
             {seg.text}
           </span>
-        ) : (
-          <React.Fragment key={i}>{seg.text}</React.Fragment>
-        )
-      )}
+        );
+      })}
     </span>
   );
 }

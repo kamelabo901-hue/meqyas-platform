@@ -10,7 +10,10 @@ import {
   ReferralRecord,
   StudentProfile,
 } from "@/types/platform";
-import { normalizeEgyptianPhone } from "@/lib/phoneUtils";
+import {
+  isValidEgyptianMobile,
+  normalizeEgyptianPhone,
+} from "@/lib/phoneUtils";
 
 export interface ServerSettings {
   vodafoneCashNumber: string;
@@ -62,11 +65,21 @@ export function sanitizeServerSettings(
   return merged;
 }
 
+export interface ServerContestRegistration {
+  contestId: string;
+  fullName: string;
+  phone: string;
+  stream: string;
+  governorate: string;
+  registeredAt: string;
+}
+
 interface LocalDbShape {
   students: StudentProfile[];
   referrals: ReferralRecord[];
   attempts: ExamAttempt[];
   payments: PaymentRequest[];
+  contestRegistrations: ServerContestRegistration[];
   settings: ServerSettings;
   customQuestions: Question[];
   lessonOverrides: Record<string, Partial<Lesson>>;
@@ -77,6 +90,7 @@ const DEFAULT_LOCAL_DB: LocalDbShape = {
   referrals: [],
   attempts: [],
   payments: [],
+  contestRegistrations: [],
   settings: DEFAULT_SERVER_SETTINGS,
   customQuestions: [],
   lessonOverrides: {},
@@ -112,6 +126,10 @@ function normalizeDbShape(parsed?: Partial<LocalDbShape> | null): LocalDbShape {
     payments: (parsed?.payments || []).map((p) => ({
       ...p,
       phone: normalizeEgyptianPhone(p.phone) || p.phone,
+    })),
+    contestRegistrations: (parsed?.contestRegistrations || []).map((c) => ({
+      ...c,
+      phone: normalizeEgyptianPhone(c.phone) || c.phone,
     })),
     settings: sanitizeServerSettings(parsed?.settings),
     customQuestions: parsed?.customQuestions || [],
@@ -609,7 +627,10 @@ export async function dbRecoverStudentByPhone(
 }> {
   const clean = normalizeEgyptianPhone(rawPhone) || rawPhone.trim();
   const cleanPin = pin?.trim() || "";
-  if (!clean) return { student: null, attempts: [] };
+  // Reject invalid or dummy test numbers (like 01000000000) so test accounts can never be opened!
+  if (!clean || !isValidEgyptianMobile(clean)) {
+    return { student: null, attempts: [] };
+  }
 
   const sb = getSupabaseAdmin();
   if (sb) {
@@ -1016,4 +1037,35 @@ export async function dbUpdatePaymentStatus(
     }
     await writeFallbackDb(sb, db);
   }
+}
+
+// --- Server-Side Contest Deduplication ---
+export async function dbRegisterContest(
+  reg: ServerContestRegistration
+): Promise<{
+  ok: boolean;
+  duplicate?: boolean;
+  existing?: ServerContestRegistration;
+}> {
+  const cleanPhone = normalizeEgyptianPhone(reg.phone);
+  if (!cleanPhone || !isValidEgyptianMobile(cleanPhone)) {
+    return { ok: false };
+  }
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  const existing = db.contestRegistrations.find(
+    (r) =>
+      r.contestId === reg.contestId &&
+      normalizeEgyptianPhone(r.phone) === cleanPhone
+  );
+  if (existing) {
+    return { ok: false, duplicate: true, existing };
+  }
+  const record: ServerContestRegistration = {
+    ...reg,
+    phone: cleanPhone,
+  };
+  db.contestRegistrations.unshift(record);
+  await writeFallbackDb(sb, db);
+  return { ok: true, existing: record };
 }

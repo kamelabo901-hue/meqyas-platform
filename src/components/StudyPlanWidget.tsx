@@ -148,8 +148,8 @@ export default function StudyPlanWidget({ focusAttemptId }: Props) {
 
   const shareText = useMemo(() => {
     if (!plan) return "";
-    return formatStudyPlanForWhatsapp(plan, studentName);
-  }, [plan, studentName]);
+    return formatStudyPlanForWhatsapp(plan, studentName, isPremium);
+  }, [isPremium, plan, studentName]);
 
   return (
     <section className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-indigo-200 shadow-sm space-y-5">
@@ -384,9 +384,9 @@ export default function StudyPlanWidget({ focusAttemptId }: Props) {
                         {day.tasks.map((t) => (
                           <div
                             key={t.id}
-                            className="p-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 flex items-center justify-between"
+                            className="p-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 flex items-start justify-between gap-2"
                           >
-                            <span className="truncate">{t.title}</span>
+                            <span className="line-clamp-2 leading-snug">{t.title}</span>
                             <span className="text-[11px] shrink-0">
                               {t.durationMinutes} د
                             </span>
@@ -400,7 +400,7 @@ export default function StudyPlanWidget({ focusAttemptId }: Props) {
                         >
                           <Crown className="w-3.5 h-3.5 text-amber-400" />
                           <span>
-                            افتح الأيام ٣ إلى ٧ + دمج كل مواد شعبتك في جدول واحد (٤٩ ج/شهر)
+                            افتح باقي أيام الخطة (٣ إلى {plan.days.length}) + دمج كل مواد شعبتك (٤٩ ج/شهر)
                           </span>
                         </Link>
                       )}
