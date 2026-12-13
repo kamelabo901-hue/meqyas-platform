@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
   DuelSnapshot,
@@ -749,15 +750,33 @@ export async function dbRecoverStudentByPhone(
 
 export async function dbCheckStudentVip(
   studentId: string,
-  rawPhone: string
-): Promise<boolean> {
+  rawPhone: string,
+  clientSessionToken?: string
+): Promise<{ isPremium: boolean; sessionKicked: boolean }> {
   const phone = normalizeEgyptianPhone(rawPhone) || rawPhone.trim();
   const sb = getSupabaseAdmin();
+
+  // Check single-device session validity from cloud store first
+  let sessionKicked = false;
+  const fallbackDb = await readFallbackDb(sb);
+  const trackedStu = fallbackDb.students.find(
+    (s) =>
+      (studentId && s.id === studentId) ||
+      (phone && normalizeEgyptianPhone(s.phone) === phone)
+  );
+  if (
+    trackedStu?.activeSessionToken &&
+    clientSessionToken &&
+    trackedStu.activeSessionToken !== clientSessionToken
+  ) {
+    sessionKicked = true;
+  }
+
   if (sb) {
     const filters: string[] = [];
     if (studentId) filters.push(`id.eq.${studentId}`);
     if (phone) filters.push(`phone.eq.${phone}`);
-    if (filters.length === 0) return false;
+    if (filters.length === 0) return { isPremium: false, sessionKicked };
 
     const { data: stuRows, error: stuErr } = await sb
       .from("students")
@@ -765,7 +784,9 @@ export async function dbCheckStudentVip(
       .or(filters.join(","));
 
     if (!stuErr) {
-      if (stuRows?.some((r) => r.is_premium)) return true;
+      if (stuRows?.some((r) => r.is_premium)) {
+        return { isPremium: !sessionKicked, sessionKicked };
+      }
 
       if (phone) {
         const { data: payRows } = await sb
@@ -774,26 +795,28 @@ export async function dbCheckStudentVip(
           .eq("phone", phone)
           .eq("status", "approved")
           .limit(1);
-        if (payRows && payRows.length > 0) return true;
+        if (payRows && payRows.length > 0) {
+          return { isPremium: !sessionKicked, sessionKicked };
+        }
       }
-      return false;
+      return { isPremium: false, sessionKicked };
     }
   }
 
-  const db = await readFallbackDb(sb);
-  const stuVip = db.students.some(
+  const stuVip = fallbackDb.students.some(
     (s) =>
       s.isPremium &&
       ((studentId && s.id === studentId) ||
         (phone && normalizeEgyptianPhone(s.phone) === phone))
   );
-  if (stuVip) return true;
-  return db.payments.some(
+  if (stuVip) return { isPremium: !sessionKicked, sessionKicked };
+  const payVip = fallbackDb.payments.some(
     (p) =>
       p.status === "approved" &&
       ((studentId && p.studentId === studentId) ||
         (phone && normalizeEgyptianPhone(p.phone) === phone))
   );
+  return { isPremium: payVip && !sessionKicked, sessionKicked };
 }
 
 // --- Attempts ---
@@ -1068,4 +1091,185 @@ export async function dbRegisterContest(
   db.contestRegistrations.unshift(record);
   await writeFallbackDb(sb, db);
   return { ok: true, existing: record };
+}
+
+// --- Secure Account Auth (Phone + 4-Digit PIN + Single Active Device Session) ---
+function createSessionToken(): string {
+  return `sess-${crypto.randomBytes(16).toString("hex")}`;
+}
+
+export async function dbAuthLogin(params: {
+  phone: string;
+  pin: string;
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  needsPinSetup?: boolean;
+  student?: StudentProfile;
+  attempts?: ExamAttempt[];
+  sessionToken?: string;
+}> {
+  const cleanPhone = normalizeEgyptianPhone(params.phone);
+  const cleanPin = (params.pin || "").trim();
+  if (!cleanPhone || !isValidEgyptianMobile(cleanPhone)) {
+    return {
+      ok: false,
+      error: "اكتب رقم موبايل مصري حقيقي وصحيح (١١ رقم يبدأ بـ 01).",
+    };
+  }
+  if (!/^\d{4}$/.test(cleanPin)) {
+    return { ok: false, error: "اكتب الكود السري المكون من ٤ أرقام." };
+  }
+
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  const stu = db.students.find(
+    (s) => normalizeEgyptianPhone(s.phone) === cleanPhone
+  );
+  const approvedPay = db.payments.find(
+    (p) =>
+      normalizeEgyptianPhone(p.phone) === cleanPhone && p.status === "approved"
+  );
+
+  if (!stu && !approvedPay) {
+    return {
+      ok: false,
+      error: "ملقيناش حساب مسجل بالرقم ده — اختار «إنشاء حساب جديد».",
+    };
+  }
+
+  const sessionToken = createSessionToken();
+
+  if (stu) {
+    // If legacy account had no PIN yet, bind this 4-digit PIN now!
+    if (stu.pin && stu.pin !== cleanPin) {
+      return { ok: false, error: "الكود السري غير صحيح — جرّب تاني." };
+    }
+    if (!stu.pin) {
+      stu.pin = cleanPin;
+    }
+    stu.isPremium = Boolean(stu.isPremium || approvedPay);
+    stu.activeSessionToken = sessionToken;
+    await writeFallbackDb(sb, db);
+
+    const attempts = db.attempts.filter(
+      (a) =>
+        a.studentId === stu.id ||
+        (a.studentName === stu.name && a.governorate === stu.governorate)
+    );
+    const { pin: _hiddenPin, ...safeStudent } = stu;
+    void _hiddenPin;
+    return {
+      ok: true,
+      student: { ...safeStudent, pin: "****" },
+      attempts,
+      sessionToken,
+    };
+  }
+
+  // Approved payment exists without student row yet -> create profile with PIN
+  const created: StudentProfile = {
+    id: approvedPay!.studentId || `stu-${Date.now()}`,
+    name: approvedPay!.studentName,
+    email: "",
+    phone: cleanPhone,
+    governorate: approvedPay!.governorate,
+    stream: "science_bio",
+    isPremium: true,
+    pin: cleanPin,
+    activeSessionToken: sessionToken,
+    createdAt: approvedPay!.createdAt,
+  };
+  db.students.unshift(created);
+  await writeFallbackDb(sb, db);
+  return {
+    ok: true,
+    student: { ...created, pin: "****" },
+    attempts: [],
+    sessionToken,
+  };
+}
+
+export async function dbAuthRegister(params: {
+  name: string;
+  phone: string;
+  pin: string;
+  governorate: string;
+  stream: "science_bio" | "science_math";
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  student?: StudentProfile;
+  sessionToken?: string;
+}> {
+  const cleanName = params.name.trim();
+  const cleanPhone = normalizeEgyptianPhone(params.phone);
+  const cleanPin = (params.pin || "").trim();
+
+  if (cleanName.length < 2) {
+    return { ok: false, error: "اكتب اسمك (حرفين على الأقل)." };
+  }
+  if (!cleanPhone || !isValidEgyptianMobile(cleanPhone)) {
+    return {
+      ok: false,
+      error: "اكتب رقم موبايل مصري حقيقي وصحيح (١١ رقم يبدأ بـ 01).",
+    };
+  }
+  if (!/^\d{4}$/.test(cleanPin)) {
+    return { ok: false, error: "اختار كود سري من ٤ أرقام لحماية حسابك." };
+  }
+
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  const existing = db.students.find(
+    (s) => normalizeEgyptianPhone(s.phone) === cleanPhone
+  );
+  if (existing && existing.pin) {
+    return {
+      ok: false,
+      error: "الرقم ده مسجّل بالفعل بكود سري — ادخل من تبويب «تسجيل الدخول».",
+    };
+  }
+
+  const approvedPay = db.payments.some(
+    (p) =>
+      normalizeEgyptianPhone(p.phone) === cleanPhone && p.status === "approved"
+  );
+  const sessionToken = createSessionToken();
+
+  if (existing) {
+    existing.name = cleanName;
+    existing.governorate = params.governorate;
+    existing.stream = params.stream;
+    existing.pin = cleanPin;
+    existing.isPremium = Boolean(existing.isPremium || approvedPay);
+    existing.activeSessionToken = sessionToken;
+    await writeFallbackDb(sb, db);
+    return {
+      ok: true,
+      student: { ...existing, pin: "****" },
+      sessionToken,
+    };
+  }
+
+  const newStu: StudentProfile = {
+    id: `stu-${Date.now()}`,
+    name: cleanName,
+    email: `stu-${Date.now()}@meqyas.local`,
+    phone: cleanPhone,
+    governorate: params.governorate,
+    stream: params.stream,
+    isPremium: approvedPay,
+    pin: cleanPin,
+    activeSessionToken: sessionToken,
+    createdAt: new Date().toISOString(),
+  };
+  db.students.unshift(newStu);
+  await writeFallbackDb(sb, db);
+
+  return {
+    ok: true,
+    student: { ...newStu, pin: "****" },
+    sessionToken,
+  };
 }

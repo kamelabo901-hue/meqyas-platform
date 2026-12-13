@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  dbAuthLogin,
+  dbAuthRegister,
   dbCheckStudentVip,
   dbCreatePaymentRequest,
   dbGetAllAttempts,
@@ -46,13 +48,14 @@ export async function GET(req: Request) {
   const studentId = searchParams.get("studentId") || "";
   const phone = searchParams.get("phone") || "";
   const referralCode = searchParams.get("referralCode") || "";
+  const sessionToken = searchParams.get("sessionToken") || "";
 
-  const [config, attempts, isPremium, referralStats] = await Promise.all([
+  const [config, attempts, vipCheck, referralStats] = await Promise.all([
     dbGetPublicConfig(),
     dbGetAllAttempts(),
     studentId || phone
-      ? dbCheckStudentVip(studentId, phone)
-      : Promise.resolve(false),
+      ? dbCheckStudentVip(studentId, phone, sessionToken)
+      : Promise.resolve({ isPremium: false, sessionKicked: false }),
     studentId || phone || referralCode
       ? dbGetStudentReferralStats(studentId, phone, referralCode)
       : Promise.resolve({
@@ -82,7 +85,8 @@ export async function GET(req: Request) {
     customQuestions: config.customQuestions,
     lessonOverrides: config.lessonOverrides,
     rankingAttempts,
-    isPremium,
+    isPremium: vipCheck.isPremium,
+    sessionKicked: vipCheck.sessionKicked,
     referralStats,
     storageMode: config.storageMode,
   });
@@ -91,12 +95,43 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
-      action: "save_attempt" | "submit_payment" | "contest_register";
+      action:
+        | "save_attempt"
+        | "submit_payment"
+        | "contest_register"
+        | "auth_login"
+        | "auth_register";
       student?: StudentProfile;
       attempt?: ExamAttempt;
       payment?: PaymentRequest;
       contestRegistration?: ServerContestRegistration;
+      auth?: {
+        name?: string;
+        phone: string;
+        pin: string;
+        governorate?: string;
+        stream?: "science_bio" | "science_math";
+      };
     };
+
+    if (body.action === "auth_login" && body.auth) {
+      const result = await dbAuthLogin({
+        phone: body.auth.phone,
+        pin: body.auth.pin,
+      });
+      return NextResponse.json(result, { status: result.ok ? 200 : 401 });
+    }
+
+    if (body.action === "auth_register" && body.auth) {
+      const result = await dbAuthRegister({
+        name: body.auth.name || "",
+        phone: body.auth.phone,
+        pin: body.auth.pin,
+        governorate: body.auth.governorate || "القاهرة",
+        stream: body.auth.stream || "science_bio",
+      });
+      return NextResponse.json(result, { status: result.ok ? 200 : 400 });
+    }
 
     if (body.action === "save_attempt") {
       let isPremium = false;

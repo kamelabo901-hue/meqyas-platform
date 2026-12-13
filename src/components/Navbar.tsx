@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BarChart3, Crown, Flame, RotateCcw, Trophy, Volume2, VolumeX, Zap } from "lucide-react";
+import { BarChart3, Crown, Flame, LogIn, RotateCcw, Trophy, UserCircle2, Volume2, VolumeX, Zap } from "lucide-react";
+import AuthModal from "@/components/AuthModal";
 import {
   getCurrentStudent,
   getMyAttempts,
@@ -19,6 +20,8 @@ import { usePathname } from "next/navigation";
 export default function Navbar() {
   const [student, setStudent] = useState<StudentProfile | null>(null);
   const [latestAttemptId, setLatestAttemptId] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [kickedNotice, setKickedNotice] = useState(false);
   const [gami, setGami] = useState<GamificationState>({
     xp: 0,
     streakDays: 0,
@@ -28,17 +31,34 @@ export default function Navbar() {
   const pathname = usePathname();
 
   useEffect(() => {
-    setStudent(getCurrentStudent());
-    setGami(getGamificationState());
-    const myAtts = getMyAttempts();
-    setLatestAttemptId(myAtts[0]?.id ?? null);
-    syncWithCloudServer().then(() => {
+    const refreshLocal = () => {
+      setStudent(getCurrentStudent());
+      setGami(getGamificationState());
+      const myAtts = getMyAttempts();
+      setLatestAttemptId(myAtts[0]?.id ?? null);
+    };
+    refreshLocal();
+    syncWithCloudServer().then((res) => {
+      if (res?.sessionKicked) {
+        setKickedNotice(true);
+      }
       setStudent(getCurrentStudent());
     });
 
     const onGamiUpdate = () => setGami(getGamificationState());
+    const onAuthChange = () => refreshLocal();
+    const onKicked = () => {
+      setKickedNotice(true);
+      refreshLocal();
+    };
     window.addEventListener("meqyas-gami-update", onGamiUpdate);
-    return () => window.removeEventListener("meqyas-gami-update", onGamiUpdate);
+    window.addEventListener("meqyas-auth-change", onAuthChange);
+    window.addEventListener("meqyas-session-kicked", onKicked);
+    return () => {
+      window.removeEventListener("meqyas-gami-update", onGamiUpdate);
+      window.removeEventListener("meqyas-auth-change", onAuthChange);
+      window.removeEventListener("meqyas-session-kicked", onKicked);
+    };
   }, [pathname]);
 
   const isOnExam = pathname.startsWith("/exam/");
@@ -148,16 +168,66 @@ export default function Navbar() {
                   </Link>
                 )}
 
-              {student?.isPremium ? (
-                <span className="inline-flex items-center gap-1 text-xs font-extrabold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full">
-                  <Crown className="w-3.5 h-3.5" />
-                  <span>VIP</span>
-                </span>
-              ) : null}
+              {student?.phone ? (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className={`inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-full transition ${
+                    student.isPremium
+                      ? "bg-amber-100 text-amber-900 hover:bg-amber-200"
+                      : "bg-slate-900 text-white hover:bg-blue-700"
+                  }`}
+                >
+                  {student.isPremium ? (
+                    <Crown className="w-3.5 h-3.5" />
+                  ) : (
+                    <UserCircle2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>{student.isPremium ? "حسابي VIP" : "حسابي"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="inline-flex items-center gap-1 text-xs font-black bg-slate-900 hover:bg-blue-700 text-white px-3 py-1.5 rounded-full transition"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>دخول</span>
+                </button>
+              )}
             </>
           )}
         </div>
       </div>
+
+      {kickedNotice && (
+        <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 text-center text-xs font-bold text-amber-950 flex flex-wrap items-center justify-center gap-2">
+          <span>
+            تم تسجيل خروجك تلقائياً لأن حسابك اتفتح على جهاز آخر — الحساب يعمل على
+            جهاز واحد فقط في نفس الوقت.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setKickedNotice(false);
+              setAuthModalOpen(true);
+            }}
+            className="underline font-black text-blue-700"
+          >
+            دخول مرة أخرى
+          </button>
+        </div>
+      )}
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        student={student}
+        onAuthSuccess={() => {
+          setStudent(getCurrentStudent());
+          setKickedNotice(false);
+        }}
+      />
     </header>
   );
 }

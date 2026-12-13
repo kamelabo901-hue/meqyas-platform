@@ -123,8 +123,10 @@ function SubscribeFlow() {
       setFormError("اكتب رقم موبايل مصري صحيح (١١ رقم يبدأ بـ 01).");
       return;
     }
-    if (accountPin && accountPin.length !== 4) {
-      setFormError("الكود السري لحماية الحساب لازم يكون ٤ أرقام (أو سيبه فاضي).");
+    if (!/^\d{4}$/.test(accountPin)) {
+      setFormError(
+        "الكود السري (٤ أرقام) إجباري لحماية اشتراكك VIP ومنع فتحه بدون إذنك."
+      );
       return;
     }
     if (senderRef.trim().length < 4) {
@@ -597,11 +599,12 @@ function SubscribeFlow() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-slate-400" />
-                  <span>كود سري لحماية حسابك (٤ أرقام • اختياري)</span>
+                  <Lock className="w-3.5 h-3.5 text-amber-600" />
+                  <span>كود سري لحماية حسابك VIP (٤ أرقام • إجباري)</span>
                 </label>
                 <input
                   type="password"
+                  required
                   inputMode="numeric"
                   maxLength={4}
                   dir="ltr"
@@ -609,7 +612,7 @@ function SubscribeFlow() {
                   onChange={(e) =>
                     setAccountPin(e.target.value.replace(/\D/g, "").slice(0, 4))
                   }
-                  placeholder="مثال: 4820"
+                  placeholder="اختار ٤ أرقام (مثال: 4820)"
                   className="w-full rounded-xl border-2 border-slate-200 px-3.5 py-2.5 text-right text-sm font-bold focus:border-blue-600 focus:outline-none"
                 />
               </div>

@@ -100,6 +100,7 @@ export interface StudentProfile {
   stream: StreamType;
   isPremium: boolean;
   pin?: string;
+  activeSessionToken?: string;
   referralCode?: string;
   referredBy?: string;
   successfulReferrals?: number;

@@ -22,6 +22,7 @@ const KEYS = {
   SETTINGS: "meqyas_admin_settings_v1",
   INCOMING_REF: "meqyas_incoming_ref_v1",
   REFERRED_FRIENDS: "meqyas_referred_friends_v1",
+  SESSION_TOKEN: "meqyas_session_token_v1",
 };
 
 export interface AdminSettings {
@@ -138,18 +139,126 @@ export function getStudentRewardEntitlements(student: StudentProfile | null) {
   };
 }
 
+export function getSessionToken(): string {
+  return safeRead<string>(KEYS.SESSION_TOKEN, "");
+}
+
+export function saveSessionToken(token: string): void {
+  safeWrite(KEYS.SESSION_TOKEN, token);
+}
+
+export function logoutCurrentStudent(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(KEYS.STUDENT);
+    window.localStorage.removeItem(KEYS.SESSION_TOKEN);
+    window.dispatchEvent(new Event("meqyas-auth-change"));
+  } catch {
+    // ignore
+  }
+}
+
+export async function loginWithPhonePin(
+  phone: string,
+  pin: string
+): Promise<{ ok: boolean; error?: string; student?: StudentProfile }> {
+  if (typeof window === "undefined") return { ok: false };
+  try {
+    const res = await fetch("/api/public/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "auth_login",
+        auth: { phone, pin },
+      }),
+    });
+    const data = (await res.json()) as {
+      ok: boolean;
+      error?: string;
+      student?: StudentProfile;
+      attempts?: ExamAttempt[];
+      sessionToken?: string;
+    };
+    if (!data.ok || !data.student) {
+      return { ok: false, error: data.error || "تعذر تسجيل الدخول." };
+    }
+    const stu: StudentProfile = {
+      ...data.student,
+      referralCode:
+        data.student.referralCode || generateReferralCode(data.student.id),
+    };
+    saveCurrentStudent(stu);
+    if (data.sessionToken) saveSessionToken(data.sessionToken);
+    if (Array.isArray(data.attempts) && data.attempts.length > 0) {
+      const existing = safeRead<ExamAttempt[]>(KEYS.ATTEMPTS, []);
+      const seen = new Set(data.attempts.map((a) => a.id));
+      safeWrite(KEYS.ATTEMPTS, [
+        ...data.attempts,
+        ...existing.filter((a) => !seen.has(a.id)),
+      ]);
+    }
+    window.dispatchEvent(new Event("meqyas-auth-change"));
+    return { ok: true, student: stu };
+  } catch {
+    return { ok: false, error: "مشكلة في الاتصال — حاول تاني." };
+  }
+}
+
+export async function registerWithPhonePin(params: {
+  name: string;
+  phone: string;
+  pin: string;
+  governorate: string;
+  stream: "science_bio" | "science_math";
+}): Promise<{ ok: boolean; error?: string; student?: StudentProfile }> {
+  if (typeof window === "undefined") return { ok: false };
+  try {
+    const res = await fetch("/api/public/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "auth_register",
+        auth: params,
+      }),
+    });
+    const data = (await res.json()) as {
+      ok: boolean;
+      error?: string;
+      student?: StudentProfile;
+      sessionToken?: string;
+    };
+    if (!data.ok || !data.student) {
+      return { ok: false, error: data.error || "تعذر إنشاء الحساب." };
+    }
+    const stu: StudentProfile = {
+      ...data.student,
+      referralCode:
+        data.student.referralCode || generateReferralCode(data.student.id),
+    };
+    saveCurrentStudent(stu);
+    if (data.sessionToken) saveSessionToken(data.sessionToken);
+    window.dispatchEvent(new Event("meqyas-auth-change"));
+    return { ok: true, student: stu };
+  } catch {
+    return { ok: false, error: "مشكلة في الاتصال — حاول تاني." };
+  }
+}
+
 export async function syncWithCloudServer(): Promise<{
   isPremium: boolean;
+  sessionKicked?: boolean;
   successfulReferrals: number;
   storageMode: "supabase" | "local";
 } | null> {
   if (typeof window === "undefined") return null;
   try {
     const stu = getCurrentStudent();
+    const sessionToken = getSessionToken();
     const qs = new URLSearchParams();
     if (stu?.id) qs.set("studentId", stu.id);
     if (stu?.phone) qs.set("phone", stu.phone);
     if (stu?.referralCode) qs.set("referralCode", stu.referralCode);
+    if (sessionToken) qs.set("sessionToken", sessionToken);
 
     const res = await fetch(`/api/public/sync?${qs.toString()}`, {
       cache: "no-store",
@@ -161,6 +270,7 @@ export async function syncWithCloudServer(): Promise<{
       lessonOverrides: Record<string, Partial<Lesson>>;
       rankingAttempts: ExamAttempt[];
       isPremium: boolean;
+      sessionKicked?: boolean;
       referralStats?: {
         referralCode: string;
         successfulReferrals: number;
@@ -169,6 +279,17 @@ export async function syncWithCloudServer(): Promise<{
       };
       storageMode: "supabase" | "local";
     };
+
+    if (data.sessionKicked && stu) {
+      logoutCurrentStudent();
+      window.dispatchEvent(new Event("meqyas-session-kicked"));
+      return {
+        isPremium: false,
+        sessionKicked: true,
+        successfulReferrals: 0,
+        storageMode: data.storageMode,
+      };
+    }
 
     if (data.settings) safeWrite(KEYS.SETTINGS, sanitizeClientSettings(data.settings));
     if (Array.isArray(data.customQuestions)) {
