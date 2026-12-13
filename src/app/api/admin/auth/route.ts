@@ -6,6 +6,7 @@ import {
   verifyPasswordInput,
 } from "@/lib/adminAuth";
 import { isSupabaseConfigured } from "@/lib/serverDb";
+import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/rateLimit";
 
 export async function GET() {
   const authenticated = await isAdminAuthenticated();
@@ -18,6 +19,20 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rateKey = `admin-login:${ip}`;
+    const limit = checkRateLimit(rateKey, 5, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        {
+          error: `محاولات كثيرة فاشلة — استنى ${Math.ceil(
+            limit.retryAfterSeconds / 60
+          )} دقيقة وجرّب تاني.`,
+        },
+        { status: 429 }
+      );
+    }
+
     const body = (await req.json()) as { password?: string };
     const password = body.password || "";
 
@@ -28,6 +43,7 @@ export async function POST(req: Request) {
       );
     }
 
+    resetRateLimit(rateKey);
     const token = createAdminToken();
     const res = NextResponse.json({ ok: true });
     res.cookies.set(ADMIN_COOKIE_NAME, token, {

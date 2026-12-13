@@ -189,6 +189,7 @@ export async function completeGoogleLogin(params: {
   email: string;
   name: string;
   googleId: string;
+  accessToken: string;
 }): Promise<{ ok: boolean; error?: string; student?: StudentProfile }> {
   if (typeof window === "undefined") return { ok: false };
   try {
@@ -202,6 +203,7 @@ export async function completeGoogleLogin(params: {
           email: params.email,
           name: params.name,
           googleId: params.googleId,
+          accessToken: params.accessToken,
           governorate: existingLocal?.governorate || "القاهرة",
           stream: existingLocal?.stream || "science_bio",
         },

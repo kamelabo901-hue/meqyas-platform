@@ -48,6 +48,7 @@ export default function AuthCallbackPage() {
           email: user.email!,
           name: fullName,
           googleId: user.id,
+          accessToken: data.session.access_token,
         });
 
         if (!res.ok) {

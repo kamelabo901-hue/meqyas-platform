@@ -16,7 +16,9 @@ import {
   dbSaveAttempt,
   dbUpsertStudent,
   ServerContestRegistration,
+  verifySupabaseGoogleToken,
 } from "@/lib/serverDb";
+import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/rateLimit";
 import {
   ExamAttempt,
   PaymentRequest,
@@ -41,8 +43,21 @@ export async function GET(req: Request) {
 
   const recoverPhone = searchParams.get("recoverPhone") || "";
   if (recoverPhone) {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`recover:${ip}`, 5, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          student: null,
+          attempts: [],
+          error: "محاولات كثيرة — استنى ١٥ دقيقة وجرّب تاني.",
+        },
+        { status: 429 }
+      );
+    }
     const pin = searchParams.get("pin") || "";
     const recovered = await dbRecoverStudentByPhone(recoverPhone, pin);
+    if (recovered.student) resetRateLimit(`recover:${ip}`);
     return NextResponse.json(recovered);
   }
 
@@ -113,16 +128,29 @@ export async function POST(req: Request) {
         pin?: string;
         email?: string;
         googleId?: string;
+        accessToken?: string;
         governorate?: string;
         stream?: "science_bio" | "science_math";
       };
     };
 
+    const ip = getClientIp(req);
+
     if (body.action === "auth_google" && body.auth) {
+      // Strictly verify the Supabase OAuth JWT on the server — never trust client email/googleId!
+      const verified = await verifySupabaseGoogleToken(
+        body.auth.accessToken || ""
+      );
+      if (!verified.ok || !verified.email || !verified.googleId) {
+        return NextResponse.json(
+          { ok: false, error: "تعذر التحقق من جلسة جوجل — سجّل دخول مرة أخرى." },
+          { status: 401 }
+        );
+      }
       const result = await dbAuthGoogle({
-        email: body.auth.email || "",
-        name: body.auth.name || "",
-        googleId: body.auth.googleId || "",
+        email: verified.email,
+        name: verified.name || body.auth.name || "",
+        googleId: verified.googleId,
         governorate: body.auth.governorate,
         stream: body.auth.stream,
       });
@@ -130,14 +158,39 @@ export async function POST(req: Request) {
     }
 
     if (body.action === "auth_login" && body.auth) {
+      const rateKey = `login:${ip}`;
+      const limit = checkRateLimit(rateKey, 5, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: `محاولات دخول كثيرة فاشلة — استنى ${Math.ceil(
+              limit.retryAfterSeconds / 60
+            )} دقيقة وجرّب تاني.`,
+          },
+          { status: 429 }
+        );
+      }
       const result = await dbAuthLogin({
         phone: body.auth.phone || "",
         pin: body.auth.pin || "",
       });
+      if (result.ok) resetRateLimit(rateKey);
       return NextResponse.json(result, { status: result.ok ? 200 : 401 });
     }
 
     if (body.action === "auth_register" && body.auth) {
+      const rateKey = `register:${ip}`;
+      const limit = checkRateLimit(rateKey, 5, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "محاولات تسجيل كثيرة — استنى شوية وجرّب تاني.",
+          },
+          { status: 429 }
+        );
+      }
       const result = await dbAuthRegister({
         name: body.auth.name || "",
         phone: body.auth.phone || "",
