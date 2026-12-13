@@ -134,11 +134,15 @@ export default function ResultsDiagnosisPage() {
         });
       }
     }
-    const entries = Array.from(bestByStudent.values());
+    const entries = Array.from(bestByStudent.values()).filter(
+      (e) =>
+        !/تجريبي|اختبار كيو|^طالب$/.test(e.name.trim()) &&
+        (!e.isMe || (ranking ? ranking.rank <= 3 : true))
+    );
     const fallbackSeeds = [
-      { name: "يوسف م.", score: 19, total: 20, isMe: false },
-      { name: "مريم أ.", score: 18, total: 20, isMe: false },
-      { name: "عمر خ.", score: 18, total: 20, isMe: false },
+      { name: "يوسف م.", score: 20, total: 20, isMe: false },
+      { name: "مريم أ.", score: 19, total: 20, isMe: false },
+      { name: "عمر خ.", score: 19, total: 20, isMe: false },
     ];
     for (const seed of fallbackSeeds) {
       if (entries.length >= 4) break;
@@ -148,7 +152,7 @@ export default function ResultsDiagnosisPage() {
     }
     entries.sort((a, b) => b.score - a.score);
     return entries.slice(0, 3);
-  }, [allAttempts, attempt]);
+  }, [allAttempts, attempt, ranking]);
 
   if (loading) {
     return (
@@ -775,6 +779,10 @@ export default function ResultsDiagnosisPage() {
                           <div className="flex items-start gap-2 mb-1.5">
                             {isCorrect ? (
                               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            ) : studentAns === undefined ? (
+                              <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-500 text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">
+                                —
+                              </span>
                             ) : (
                               <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                             )}

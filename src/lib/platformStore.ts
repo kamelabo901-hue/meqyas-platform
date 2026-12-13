@@ -152,7 +152,13 @@ export function logoutCurrentStudent(): void {
   try {
     window.localStorage.removeItem(KEYS.STUDENT);
     window.localStorage.removeItem(KEYS.SESSION_TOKEN);
+    window.localStorage.removeItem(KEYS.ATTEMPTS);
+    window.localStorage.removeItem(KEYS.REFERRED_FRIENDS);
+    window.localStorage.removeItem("meqyas_gamification_v1");
+    window.localStorage.removeItem("meqyas_study_plan_v1");
+    window.localStorage.removeItem("meqyas_mistakes_v1");
     window.dispatchEvent(new Event("meqyas-auth-change"));
+    window.dispatchEvent(new Event("meqyas-gami-update"));
   } catch {
     // ignore
   }

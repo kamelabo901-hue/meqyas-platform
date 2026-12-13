@@ -72,6 +72,28 @@ const DAILY_TRAPS: TrapItem[] = [
 ];
 
 const SOLVED_TRAPS_KEY = "meqyas_solved_traps_v1";
+const SOLVED_TRAPS_ANS_KEY = "meqyas_solved_traps_ans_v1";
+
+function readSolvedAnswers(): Record<string, number> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(SOLVED_TRAPS_ANS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSolvedAnswer(token: string, chosenIdx: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    const map = readSolvedAnswers();
+    map[token] = chosenIdx;
+    window.localStorage.setItem(SOLVED_TRAPS_ANS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
 
 function todayPrefix(): string {
   const d = new Date();
@@ -84,7 +106,13 @@ export default function DailyTrapCard() {
   const [xpGrantedNow, setXpGrantedNow] = useState<number>(0);
 
   useEffect(() => {
-    setTrapIdx(new Date().getDate() % DAILY_TRAPS.length);
+    const idx = new Date().getDate() % DAILY_TRAPS.length;
+    setTrapIdx(idx);
+    const token = `${todayPrefix()}:${DAILY_TRAPS[idx].id}`;
+    const saved = readSolvedAnswers()[token];
+    if (typeof saved === "number") {
+      setChosen(saved);
+    }
   }, []);
 
   const trap = DAILY_TRAPS[trapIdx];
@@ -94,6 +122,7 @@ export default function DailyTrapCard() {
     setChosen(idx);
 
     const claimToken = `${todayPrefix()}:${trap.id}`;
+    saveSolvedAnswer(claimToken, idx);
     let alreadyClaimed = false;
     try {
       const raw = window.localStorage.getItem(SOLVED_TRAPS_KEY);
@@ -131,8 +160,11 @@ export default function DailyTrapCard() {
   };
 
   const handleNextTrap = () => {
-    setTrapIdx((prev) => (prev + 1) % DAILY_TRAPS.length);
-    setChosen(null);
+    const nextIdx = (trapIdx + 1) % DAILY_TRAPS.length;
+    setTrapIdx(nextIdx);
+    const nextToken = `${todayPrefix()}:${DAILY_TRAPS[nextIdx].id}`;
+    const saved = readSolvedAnswers()[nextToken];
+    setChosen(typeof saved === "number" ? saved : null);
     setXpGrantedNow(0);
   };
 

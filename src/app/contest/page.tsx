@@ -512,9 +512,9 @@ export default function ContestPage() {
             {CONTEST_CONFIG.title}
           </h1>
           <p className="text-xs sm:text-sm text-amber-200 font-bold mt-2">
-            📅 {CONTEST_CONFIG.dateLabelArabic} • المدة:{" "}
-            {CONTEST_CONFIG.durationMinutes} دقيقة • الشُعب: علمي علوم وعلمي
-            رياضة
+            📅 {CONTEST_CONFIG.dateLabelArabic} • {CONTEST_CONFIG.questionCount}{" "}
+            سؤال في {CONTEST_CONFIG.durationMinutes} دقيقة • الشُعب: علمي علوم
+            وعلمي رياضة
           </p>
         </div>
 

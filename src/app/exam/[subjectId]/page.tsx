@@ -24,6 +24,7 @@ import {
   fetchDuelSnapshot,
   generateReferralCode,
   getAllLessons,
+  getAllQuestions,
   getCurrentStudent,
   getDiagnosticQuestionsForSubject,
   getIncomingReferralCode,
@@ -81,6 +82,27 @@ function ExamRunner() {
   const startTimeRef = useRef<number>(Date.now());
   const autoSubmittedRef = useRef<boolean>(false);
   const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftStorageKey = `meqyas_exam_draft_v1_${subjectId}_${scope}_${chapterParam}_${duelParamId}`;
+
+  // Persist active exam answers, index, and timer deadline across page refreshes!
+  useEffect(() => {
+    if (typeof window === "undefined" || questions.length === 0) return;
+    try {
+      const deadlineMs = Date.now() + secondsLeft * 1000;
+      window.sessionStorage.setItem(
+        draftStorageKey,
+        JSON.stringify({
+          questionIds: questions.map((q) => q.id),
+          answers,
+          currentIndex,
+          deadlineMs,
+          startTimeMs: startTimeRef.current,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [answers, currentIndex, draftStorageKey, questions, secondsLeft]);
 
   useEffect(() => {
     startTimeRef.current = Date.now();
@@ -88,6 +110,51 @@ function ExamRunner() {
     if (existing) {
       setStudentName(existing.name);
       setStudentPhone(existing.phone);
+    }
+
+    // Attempt to restore an active in-progress exam after refresh/network drop
+    if (typeof window !== "undefined") {
+      try {
+        const rawDraft = window.sessionStorage.getItem(draftStorageKey);
+        if (rawDraft) {
+          const draft = JSON.parse(rawDraft) as {
+            questionIds?: string[];
+            answers?: Record<string, number>;
+            currentIndex?: number;
+            deadlineMs?: number;
+            startTimeMs?: number;
+          };
+          if (
+            Array.isArray(draft.questionIds) &&
+            draft.questionIds.length > 0 &&
+            typeof draft.deadlineMs === "number" &&
+            draft.deadlineMs > Date.now() + 5000
+          ) {
+            const pool = getAllQuestions(subjectId);
+            const restoredQs = draft.questionIds
+              .map((id) => pool.find((q) => q.id === id))
+              .filter((q): q is Question => Boolean(q));
+            if (restoredQs.length === draft.questionIds.length) {
+              setRetakeGuard({ blocked: false });
+              setQuestions(restoredQs);
+              setAnswers(draft.answers || {});
+              setCurrentIndex(
+                Math.min(restoredQs.length - 1, Math.max(0, draft.currentIndex || 0))
+              );
+              setSecondsLeft(
+                Math.max(5, Math.round((draft.deadlineMs - Date.now()) / 1000))
+              );
+              if (draft.startTimeMs) startTimeRef.current = draft.startTimeMs;
+              return () => {
+                if (advanceTimeoutRef.current)
+                  clearTimeout(advanceTimeoutRef.current);
+              };
+            }
+          }
+        }
+      } catch {
+        // fall through to fresh exam load
+      }
     }
 
     if (duelParamId) {
@@ -134,7 +201,7 @@ function ExamRunner() {
     return () => {
       if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
     };
-  }, [chapterParam, duelParamId, scope, subjectId]);
+  }, [chapterParam, draftStorageKey, duelParamId, scope, subjectId]);
 
   const finalizeAndSaveAttempt = useCallback(
     async (name: string, phone: string) => {
@@ -210,6 +277,14 @@ function ExamRunner() {
             correctOption: q.correctIndex,
           }));
         recordMistakesBatch(wrongItems);
+
+        if (typeof window !== "undefined") {
+          try {
+            window.sessionStorage.removeItem(draftStorageKey);
+          } catch {
+            // ignore
+          }
+        }
 
         awardXp(100 + evaluation.score * 5);
         playCelebrationSound();
@@ -430,8 +505,15 @@ function ExamRunner() {
       </div>
 
       {/* Question Text + Optional SVG Diagram */}
-      <div className="flex-1">
-        <h2 className="text-lg sm:text-xl font-black text-slate-900 leading-relaxed mb-3">
+      <div
+        className="flex-1"
+        dir={subjectId === "english" ? "ltr" : "rtl"}
+      >
+        <h2
+          className={`text-lg sm:text-xl font-black text-slate-900 leading-relaxed mb-3 ${
+            subjectId === "english" ? "text-left" : "text-right"
+          }`}
+        >
           <MathOptionText text={currentQuestion.text} />
         </h2>
 
@@ -441,7 +523,10 @@ function ExamRunner() {
         <div className="space-y-3 mt-5">
           {currentQuestion.options.map((opt, optIdx) => {
             const selected = answers[currentQuestion.id] === optIdx;
-            const letters = ["أ", "ب", "ج", "د"];
+            const letters =
+              subjectId === "english"
+                ? ["A", "B", "C", "D"]
+                : ["أ", "ب", "ج", "د"];
             return (
               <button
                 key={optIdx}
@@ -462,7 +547,9 @@ function ExamRunner() {
                     }, 230);
                   }
                 }}
-                className={`w-full text-right p-4 rounded-2xl border-2 border-b-4 transition-all active:border-b-2 active:translate-y-0.5 flex items-center gap-3 ${
+                className={`w-full p-4 rounded-2xl border-2 border-b-4 transition-all active:border-b-2 active:translate-y-0.5 flex items-center gap-3 ${
+                  subjectId === "english" ? "text-left" : "text-right"
+                } ${
                   selected
                     ? "border-blue-600 bg-blue-50 text-blue-950"
                     : "border-slate-200 hover:border-slate-300 bg-white text-slate-800"

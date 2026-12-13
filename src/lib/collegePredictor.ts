@@ -6,6 +6,15 @@ export interface CollegeTier {
   tierLabel: string;
 }
 
+export const SUBJECT_WEIGHTS_320: Record<string, number> = {
+  arabic: 80,
+  english: 60,
+  physics: 60,
+  chemistry: 60,
+  biology: 60,
+  math: 60,
+};
+
 const SCIENCE_BIO_TIERS: CollegeTier[] = [
   { minPercent: 92, college: "كلية الطب البشري (حكومي)", tierLabel: "قمة علمي علوم" },
   { minPercent: 90, college: "طب الأسنان أو العلاج الطبيعي", tierLabel: "كليات القمة الطبية" },
@@ -13,7 +22,8 @@ const SCIENCE_BIO_TIERS: CollegeTier[] = [
   { minPercent: 84, college: "الطب البيطري أو الحاسبات والذكاء الاصطناعي", tierLabel: "كليات مميزة" },
   { minPercent: 78, college: "كلية العلوم أو التمريض أو الألسن", tierLabel: "مستوى جيد جداً" },
   { minPercent: 70, college: "الزراعة أو التجارة أو التربية", tierLabel: "مستوى متوسط" },
-  { minPercent: 0, college: "المعاهد العليا أو التجارة انتساب", tierLabel: "يحتاج خطة إنقاذ سريعة" },
+  { minPercent: 50, college: "المعاهد العليا أو التجارة انتساب", tierLabel: "يحتاج خطة إنقاذ سريعة" },
+  { minPercent: 0, college: "دون حد النجاح (٥٠٪) — تحتاج خطة إنقاذ عاجلة أولاً", tierLabel: "تحت حد النجاح" },
 ];
 
 const SCIENCE_MATH_TIERS: CollegeTier[] = [
@@ -22,7 +32,8 @@ const SCIENCE_MATH_TIERS: CollegeTier[] = [
   { minPercent: 79, college: "الحاسبات والذكاء الاصطناعي (رياضة)", tierLabel: "كليات التكنولوجيا" },
   { minPercent: 73, college: "التخطيط العمراني أو الفنون التطبيقية أو العلوم", tierLabel: "كليات مميزة" },
   { minPercent: 66, college: "التجارة أو التربية أو الألسن", tierLabel: "مستوى متوسط" },
-  { minPercent: 0, college: "المعاهد الهندسية العليا أو التجارة انتساب", tierLabel: "يحتاج خطة إنقاذ سريعة" },
+  { minPercent: 50, college: "المعاهد الهندسية العليا أو التجارة انتساب", tierLabel: "يحتاج خطة إنقاذ سريعة" },
+  { minPercent: 0, college: "دون حد النجاح (٥٠٪) — تحتاج خطة إنقاذ عاجلة أولاً", tierLabel: "تحت حد النجاح" },
 ];
 
 export interface ForecastResult {
@@ -91,7 +102,7 @@ export function predictEndOfYearOutcome(params: {
   const formulaNote =
     testedSubjectsCount === 1
       ? `تقدير مبدئي محسوب مباشرة من نسبتك الفعلية (${currentProjectedPercent}%) في مادة واحدة فقط — امتحن باقي مواد شعبتك لتقدير مجموعك الكلي بدقة.`
-      : `محسوب مباشرة من المتوسط الحقيقي لآخر درجاتك في ${testedSubjectsCount} من أصل ${totalStreamSubjects} مواد (${currentProjectedPercent}% × 320 = ${currentProjectedOutOf320} درجة).`;
+      : `محسوب بالمتوسط المرجّح بأوزان الوزارة (العربي ٨٠، باقي المواد ٦٠) في ${testedSubjectsCount} من أصل ${totalStreamSubjects} مواد (${currentProjectedPercent}% × 320 = ${currentProjectedOutOf320} درجة).`;
 
   if (currentProjectedPercent >= 88) {
     return {

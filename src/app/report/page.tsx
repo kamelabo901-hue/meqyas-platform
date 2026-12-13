@@ -20,6 +20,7 @@ import {
 import { SUBJECTS_META } from "@/data/subjectsMeta";
 import CollegeForecastCard from "@/components/CollegeForecastCard";
 import StudyPlanWidget from "@/components/StudyPlanWidget";
+import { SUBJECT_WEIGHTS_320 } from "@/lib/collegePredictor";
 import { calculateRealRanking } from "@/lib/diagnosticEngine";
 import { getActiveMistakes } from "@/lib/mistakesStore";
 import {
@@ -141,15 +142,24 @@ export default function ProgressReportPage() {
         </button>
       </div>
 
-      {/* Show 320/College Forecast ONLY after testing >= 3 subjects! */}
+      {/* Show 320/College Forecast ONLY after testing >= 3 subjects (with official Ministry weights: Arabic 80, others 60)! */}
       {(() => {
         const testedLatest = latestBySubject
           .map((item) => item.latest)
           .filter((a): a is ExamAttempt => Boolean(a));
-        const totalScore = testedLatest.reduce((s, a) => s + a.score, 0);
-        const totalPossible = testedLatest.reduce((s, a) => s + a.total, 0);
+        const weightedEarned = testedLatest.reduce((s, a) => {
+          const w = SUBJECT_WEIGHTS_320[a.subjectId] ?? 60;
+          const pct = a.total > 0 ? a.score / a.total : 0;
+          return s + pct * w;
+        }, 0);
+        const weightedTotal = testedLatest.reduce(
+          (s, a) => s + (SUBJECT_WEIGHTS_320[a.subjectId] ?? 60),
+          0
+        );
         const avgPct =
-          totalPossible > 0 ? Math.round((totalScore / totalPossible) * 100) : 0;
+          weightedTotal > 0
+            ? Math.round((weightedEarned / weightedTotal) * 1000) / 10
+            : 0;
 
         if (testedLatest.length < 3) {
           return (
@@ -159,7 +169,7 @@ export default function ProgressReportPage() {
                   ملخص إتقانك الحالي ({testedLatest.length} من {activeSubjects.length} مواد)
                 </h2>
                 <span className="text-sm font-black bg-blue-50 text-blue-700 px-3 py-1 rounded-full">
-                  متوسط المواد المختبَرة: {avgPct}%
+                  متوسط المواد المختبَرة (مرجّح): {avgPct}%
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-slate-600 font-semibold leading-relaxed">
@@ -171,8 +181,8 @@ export default function ProgressReportPage() {
 
         return (
           <CollegeForecastCard
-            score={totalScore}
-            total={totalPossible}
+            score={weightedEarned}
+            total={weightedTotal}
             stream={currentStream}
             studentName={student?.name || attempts[0].studentName}
             isPremium={isPremium}

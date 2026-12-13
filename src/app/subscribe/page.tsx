@@ -432,7 +432,15 @@ function SubscribeFlow() {
               </tr>
               <tr>
                 <td className="py-2.5 px-4">المحطات العلاجية والملخصات</td>
-                <td className="py-2.5 px-4">المحطة ١ + عينتين ملخص</td>
+                <td className="py-2.5 px-4">
+                  المحطة ١ +{" "}
+                  <Link
+                    href="/summaries"
+                    className="text-blue-700 underline hover:text-blue-900"
+                  >
+                    عينتين ملخص ↗
+                  </Link>
+                </td>
                 <td className="py-2.5 px-4 text-emerald-700">كل المحطات والـ {totalBankLessons} درس</td>
               </tr>
             </tbody>
@@ -548,7 +556,7 @@ function SubscribeFlow() {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">

@@ -443,10 +443,14 @@ function HomeContent() {
                                 VIP •{" "}
                                 {ch.questionCount > 20
                                   ? `٢٠ من بنك ${ch.questionCount}`
+                                  : ch.questionCount >= 3 && ch.questionCount <= 10
+                                  ? `${ch.questionCount} أسئلة`
                                   : `${ch.questionCount} سؤال`}
                               </>
                             ) : ch.questionCount > 20 ? (
                               `٢٠ سؤال من بنك ${ch.questionCount}`
+                            ) : ch.questionCount >= 3 && ch.questionCount <= 10 ? (
+                              `${ch.questionCount} أسئلة`
                             ) : (
                               `${ch.questionCount} سؤال`
                             )}
@@ -481,7 +485,19 @@ function HomeContent() {
                   <span className="sr-only">الشعبة</span>
                   <select
                     value={stream}
-                    onChange={(event) => setStream(event.target.value as StreamType)}
+                    onChange={(event) => {
+                      const nextStream = event.target.value as StreamType;
+                      setStream(nextStream);
+                      const validInNext = SUBJECTS_META.find(
+                        (s) => s.id === subject && s.streams.includes(nextStream)
+                      );
+                      if (!validInNext) {
+                        setSubject(
+                          nextStream === "science_math" ? "math" : "biology"
+                        );
+                        setSelectedChapter("");
+                      }
+                    }}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-bold text-slate-800 focus:border-[#58cc02] focus:outline-none focus:ring-2 focus:ring-[#e8f8dc]"
                   >
                     <option value="science_bio">علوم</option>

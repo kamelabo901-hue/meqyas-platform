@@ -113,17 +113,30 @@ const CLOUD_FALLBACK_BUCKET = "meqyas-cloud-db";
 const CLOUD_FALLBACK_KEY = "state-v1.json";
 let bucketEnsured = false;
 
+const TEST_ACCOUNT_NAMES_RE = /تجريبي|اختبار كيو|^طالب$|^طالب مِقياس$|QA/i;
+const TEST_PHONES = new Set(["01000000000", "01000000127"]);
+
+function isTestRecord(name?: string, phone?: string): boolean {
+  if (phone && TEST_PHONES.has(normalizeEgyptianPhone(phone))) return true;
+  if (name && TEST_ACCOUNT_NAMES_RE.test(name.trim())) return true;
+  return false;
+}
+
 function normalizeDbShape(parsed?: Partial<LocalDbShape> | null): LocalDbShape {
   return {
-    students: (parsed?.students || []).map((s) => ({
-      ...s,
-      phone: normalizeEgyptianPhone(s.phone) || s.phone,
-    })),
+    students: (parsed?.students || [])
+      .filter((s) => !isTestRecord(s.name, s.phone))
+      .map((s) => ({
+        ...s,
+        phone: normalizeEgyptianPhone(s.phone) || s.phone,
+      })),
     referrals: (parsed?.referrals || []).map((r) => ({
       ...r,
       refereePhone: normalizeEgyptianPhone(r.refereePhone) || r.refereePhone,
     })),
-    attempts: parsed?.attempts || [],
+    attempts: (parsed?.attempts || []).filter(
+      (a) => !isTestRecord(a.studentName)
+    ),
     payments: (parsed?.payments || []).map((p) => ({
       ...p,
       phone: normalizeEgyptianPhone(p.phone) || p.phone,
@@ -918,8 +931,10 @@ export async function dbGetAllAttempts(): Promise<ExamAttempt[]> {
       .limit(1000);
 
     if (!error && data) {
-      return data.map((row) => ({
-        id: row.id,
+      return data
+        .filter((row) => !isTestRecord(row.student_name))
+        .map((row) => ({
+          id: row.id,
         studentId: row.student_id || undefined,
         studentName: row.student_name,
         governorate: row.governorate,
@@ -982,8 +997,10 @@ export async function dbGetPayments(): Promise<PaymentRequest[]> {
       .limit(500);
 
     if (!error && data) {
-      return data.map((row) => ({
-        id: row.id,
+      return data
+        .filter((row) => !isTestRecord(row.student_name))
+        .map((row) => ({
+          id: row.id,
         studentId: row.student_id,
         studentName: row.student_name,
         phone: normalizeEgyptianPhone(row.phone) || row.phone,

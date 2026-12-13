@@ -51,20 +51,28 @@ export function evaluateDiagnosticExam(params: {
   const { questions, lessons, answers } = params;
   let score = 0;
 
-  const byLesson: Record<string, { correct: number; total: number }> = {};
+  const byLesson: Record<
+    string,
+    { correct: number; wrong: number; answered: number; total: number }
+  > = {};
   for (const lesson of lessons) {
-    byLesson[lesson.id] = { correct: 0, total: 0 };
+    byLesson[lesson.id] = { correct: 0, wrong: 0, answered: 0, total: 0 };
   }
 
   for (const q of questions) {
     if (!byLesson[q.lessonId]) {
-      byLesson[q.lessonId] = { correct: 0, total: 0 };
+      byLesson[q.lessonId] = { correct: 0, wrong: 0, answered: 0, total: 0 };
     }
     byLesson[q.lessonId].total += 1;
     const chosen = answers[q.id];
-    if (chosen !== undefined && chosen === q.correctIndex) {
-      score += 1;
-      byLesson[q.lessonId].correct += 1;
+    if (chosen !== undefined) {
+      byLesson[q.lessonId].answered += 1;
+      if (chosen === q.correctIndex) {
+        score += 1;
+        byLesson[q.lessonId].correct += 1;
+      } else {
+        byLesson[q.lessonId].wrong += 1;
+      }
     }
   }
 
@@ -72,8 +80,11 @@ export function evaluateDiagnosticExam(params: {
     .filter((l) => (byLesson[l.id]?.total ?? 0) > 0)
     .map((l) => {
       const stats = byLesson[l.id];
+      const denom = stats.answered > 0 ? stats.answered : stats.total;
       const percentage =
-        stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0;
+        stats.answered > 0
+          ? Math.round((stats.correct / denom) * 100)
+          : 0;
       return {
         lessonId: l.id,
         lessonTitle: l.title,
@@ -84,10 +95,18 @@ export function evaluateDiagnosticExam(params: {
       };
     });
 
-  // Sort weakest first (lowest percentage, tie-break by lesson order)
-  const sortedByWeakness = [...lessonBreakdown].sort(
-    (a, b) => a.percentage - b.percentage
-  );
+  // Prioritize lessons with ACTUAL wrong answers first (don't rank unanswered questions ahead of real mistakes!)
+  const sortedByWeakness = [...lessonBreakdown].sort((a, b) => {
+    const aStats = byLesson[a.lessonId];
+    const bStats = byLesson[b.lessonId];
+    const aHasWrong = (aStats?.wrong ?? 0) > 0 ? 1 : 0;
+    const bHasWrong = (bStats?.wrong ?? 0) > 0 ? 1 : 0;
+    if (aHasWrong !== bHasWrong) return bHasWrong - aHasWrong;
+    if ((bStats?.wrong ?? 0) !== (aStats?.wrong ?? 0)) {
+      return (bStats?.wrong ?? 0) - (aStats?.wrong ?? 0);
+    }
+    return a.percentage - b.percentage;
+  });
 
   const weakestThreeLessonIds = sortedByWeakness
     .slice(0, 3)

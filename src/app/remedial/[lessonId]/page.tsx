@@ -24,8 +24,10 @@ import {
   getAttemptById,
   getCurrentStudent,
   getRemedialQuestionsForLesson,
+  getStudentRewardEntitlements,
   saveExamAttempt,
 } from "@/lib/platformStore";
+import { loadSavedStudyPlan, saveStudyPlan } from "@/lib/studyPlanEngine";
 import { Lesson, Question } from "@/types/platform";
 import QuestionDiagram from "@/components/QuestionDiagram";
 import BidiText from "@/components/BidiText";
@@ -57,6 +59,7 @@ function RemedialContent() {
   const [workedExample, setWorkedExample] = useState<Question | null>(null);
   const [showShortVideo, setShowShortVideo] = useState(false);
   const [isPremium, setIsPremium] = useState(false);
+  const [isRouteLocked, setIsRouteLocked] = useState(false);
 
   // Duolingo Step-by-Step Station State
   const [step, setStep] = useState<StationStep>("video");
@@ -95,8 +98,76 @@ function RemedialContent() {
     }
     setShowShortVideo(false);
     setPhetLoaded(false);
-    setIsPremium(getCurrentStudent()?.isPremium ?? false);
-  }, [lessonId]);
+    const stu = getCurrentStudent();
+    const ent = getStudentRewardEntitlements(stu);
+    setIsPremium(ent.isPremium);
+
+    // Enforce VIP / entitlement lock directly at route level (no URL or plan bypass!)
+    if (!ent.isPremium && found) {
+      let allowed = false;
+      if (attemptId) {
+        const att = getAttemptById(attemptId);
+        if (att) {
+          const weakIdx = att.weakestThreeLessonIds.indexOf(found.id);
+          if (weakIdx >= 0 && weakIdx < ent.unlockedWeakLessonsCount) {
+            allowed = true;
+          }
+        }
+      }
+      if (!allowed) {
+        const subjectLessons = getAllLessons(found.subjectId);
+        const subjIdx = subjectLessons.findIndex((l) => l.id === found.id);
+        // Only allow the first 2 preview lessons when opened outside a locked weak station
+        if (!attemptId && subjIdx >= 0 && subjIdx < 2) {
+          allowed = true;
+        }
+      }
+      setIsRouteLocked(!allowed);
+    } else {
+      setIsRouteLocked(false);
+    }
+  }, [attemptId, lessonId]);
+
+  if (isRouteLocked && lesson) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-14 text-center">
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-amber-300 shadow-lg space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+            <Crown className="w-8 h-8" />
+          </div>
+          <h1 className="text-xl font-black text-slate-900">
+            المحطة العلاجية دي مقفولة للـ VIP 🔒
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 font-semibold leading-relaxed">
+            درس «<strong>{lesson.title}</strong>» ضمن المحطات المتقدمة في خطتك.
+            اشترك VIP (٤٩ ج/شهر) لفتح كل المحطات العلاجية وأبواب الـ ٦ مواد، أو
+            ادعُ صديقاً لفتح المحطة ٢ لمادة واحدة.
+          </p>
+          <div className="space-y-2.5 pt-1">
+            <Link
+              href={`/subscribe?reason=station&attemptId=${attemptId}`}
+              className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-blue-700 text-white font-black text-sm flex items-center justify-center gap-2 transition"
+            >
+              <Crown className="w-4 h-4 text-amber-400" />
+              <span>اشترك VIP الآن (٤٩ ج/شهر)</span>
+            </Link>
+            <Link
+              href="/rewards"
+              className="block py-2 text-xs font-extrabold text-indigo-700 hover:underline"
+            >
+              أو افتح المحطة ٢ لمادة واحدة بدعوة صديق 🎁
+            </Link>
+            <Link
+              href={attemptId ? `/results/${attemptId}` : "/"}
+              className="block py-1 text-xs font-bold text-slate-500 hover:text-slate-800"
+            >
+              العودة لخطتي
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!lesson) {
     return (
@@ -191,6 +262,30 @@ function RemedialContent() {
     setEarnedSessionXp((x) => x + 80);
     setRankTitle(getStudentRankTitle(updatedGami.xp));
     playCelebrationSound();
+
+    // Auto-sync completion of this lesson's tasks in the 7-day study plan!
+    const savedPlan = loadSavedStudyPlan();
+    if (savedPlan) {
+      let changed = false;
+      const nextDays = savedPlan.days.map((d) => ({
+        ...d,
+        tasks: d.tasks.map((t) => {
+          if (
+            t.lessonId === lesson.id &&
+            (t.type === "summary_video" || t.type === "lab_quiz") &&
+            !t.completed
+          ) {
+            changed = true;
+            return { ...t, completed: true };
+          }
+          return t;
+        }),
+      }));
+      if (changed) {
+        saveStudyPlan({ ...savedPlan, days: nextDays });
+      }
+    }
+
     setStep("done");
   };
 
@@ -394,7 +489,11 @@ function RemedialContent() {
           <div className="space-y-4">
             <div>
               <span className="inline-flex items-center gap-1 text-[11px] font-black bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">
-                <FlaskConical className="w-3.5 h-3.5" />
+                {lesson.phetUrl ? (
+                  <FlaskConical className="w-3.5 h-3.5" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" />
+                )}
                 خطوة ٢: جرّب الفكرة بإيدك
               </span>
               <h2 className="text-xl font-black text-slate-900 mt-1.5">

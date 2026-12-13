@@ -94,14 +94,23 @@ function MistakesNotebookContent() {
       );
   }, [allQuestionsMap, filterSubject, masteredMistakes]);
 
-  // Enforce free 5-mistake quota cumulatively (active + mastered) so free users can't cycle 5-by-5 infinitely
   const remainingFreeSlots = Math.max(
     0,
     FREE_MISTAKES_LIMIT - masteredMistakes.length
   );
+  // Apply free quota GLOBALLY across all subjects BEFORE filtering by subject tab (no tab bypass!)
+  const globalAllowedIds = useMemo(() => {
+    if (isPremium) return null;
+    return new Set(
+      activeMistakes.slice(0, remainingFreeSlots).map((m) => m.questionId)
+    );
+  }, [activeMistakes, isPremium, remainingFreeSlots]);
+
   const visibleActive = isPremium
     ? filteredActive
-    : filteredActive.slice(0, remainingFreeSlots);
+    : filteredActive.filter((item) =>
+        globalAllowedIds?.has(item.mistake.questionId)
+      );
   const lockedCount = isPremium
     ? 0
     : Math.max(0, filteredActive.length - visibleActive.length);

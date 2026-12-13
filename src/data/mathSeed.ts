@@ -195,7 +195,7 @@ export const MATH_QUESTIONS: Question[] = [
     lessonId: "math-l1",
     phase: "diagnostic",
     difficulty: "easy",
-    text: "إذا كانت ص = هـ^(3س)، فإن المشتقة الأولى دص/دس تساوي...",
+    text: "إذا كانت ص = هـ^(3س)، فإن المشتقة الأولى (دص ÷ دس) تساوي...",
     options: ["هـ^(3س)", "3 هـ^(3س)", "3س هـ^(3س-1)", "⅓ هـ^(3س)"],
     correctIndex: 1,
     explanation: "مشتقة هـ^(د(س)) = د'(س) × هـ^(د(س))، فتكون المشتقة = 3 هـ^(3س).",

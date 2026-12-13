@@ -132,8 +132,8 @@ export const PHYSICS_LESSONS: Lesson[] = [
     youtubeId: "ztpzHVejufQ",
     startSeconds: 180,
     endSeconds: 900,
-    phetUrl: "https://phet.colorado.edu/sims/html/ohms-law/latest/ohms-law_ar.html",
-    phetTip: "لاحظ التناسب الطردي بين شدة التيار المار في الموصل وكثافة الفيض الناتجة عنه عند ثبوت المسافة!",
+    phetUrl: "https://phet.colorado.edu/sims/html/faradays-electromagnetic-lab/latest/faradays-electromagnetic-lab_ar.html",
+    phetTip: "افتح تبويب (المغناطيس الكهربي Electromagnet) وحرّك شريط جهد البطارية وشوف إزاي شدة المجال المغناطيسي B بتزيد مع زيادة التيار!",
     summaryCards: [
       {
         id: "phys-l5-s1",
@@ -145,7 +145,7 @@ export const PHYSICS_LESSONS: Lesson[] = [
       {
         id: "phys-l5-s2",
         title: "إعادة لف الملف الدائري وقص الملف اللولبي",
-        rule: "إعادة لف ملف دائري من نفس السلك ونفس التيار: B₁ / B₂ = (N₁ / N₂)² = (r₂ / r₁)². أما إبعاد لفات الدائري ليصبح لولبياً: B_دائري / B_لولبي = L_لولبي / 2r_دائري.",
+        rule: "إعادة لف ملف دائري من نفس السلك ونفس التيار: B₁ / B₂ = (N₁ / N₂)² = (r₂ / r₁)². أما إبعاد لفات الدائري ليصبح لولبياً: نسبة كثافة الدائري إلى اللولبي = طول اللولبي ÷ قطر الدائري (L ÷ 2r).",
         examTrap: "عند قص جزء من ملف لولبي وتوصيل الباقي بنفس البطارية (ثبوت V): تقل المقاومة فيزداد التيار عكسياً مع الطول المتبقي وتزداد B!",
         quickKey: "وصله بنفس المصدر (VB ثابتة و r=0)؟ قص الثلث يعني تبقى الثلثين -> التيار وكثافة الفيض يصبحان 3/2 من الأصل!",
       },

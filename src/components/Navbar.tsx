@@ -156,9 +156,7 @@ export default function Navbar() {
                 <span>المسابقة</span>
               </Link>
 
-              {latestAttemptId &&
-                !pathname.startsWith("/results/") &&
-                pathname !== "/" && (
+              {latestAttemptId && !pathname.startsWith("/results/") && (
                   <Link
                     href={`/results/${latestAttemptId}`}
                     className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 px-2.5 py-1.5 rounded-full transition"

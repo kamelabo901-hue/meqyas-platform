@@ -217,6 +217,16 @@ export function generateSevenDayPlan(params: {
   });
 
   // Capacity per day (Days 1..6): 30m -> 1-2, 60m -> 2-3, 120m -> 3-4
+  // For free users, ensure Days 1 & 2 ONLY contain Station 1 (unlocked) + mistakes/review so Day 2 NEVER links to a locked VIP station!
+  const firstLessonId = weakItems[0]?.lessonId;
+  const freeDay12Tasks = !isPremium
+    ? taskPool.filter((t) => t.lessonId === firstLessonId || t.type === "mistakes")
+    : [];
+  const vipLaterTasks = !isPremium
+    ? taskPool.filter((t) => t.lessonId !== firstLessonId && t.type !== "mistakes")
+    : [];
+  const orderedPool = isPremium ? taskPool : [...freeDay12Tasks, ...vipLaterTasks];
+
   const maxPerDay =
     prefs.dailyMinutes === 30 ? 2 : prefs.dailyMinutes === 60 ? 3 : 4;
   const minPerDay =
@@ -227,15 +237,31 @@ export function generateSevenDayPlan(params: {
 
   let cursor = 0;
   for (let d = 0; d < 6; d++) {
-    const remainingDays = 6 - d;
-    const remainingTasks = taskPool.length - cursor;
-    const ideal = Math.ceil(remainingTasks / remainingDays);
-    const take = Math.max(
-      remainingTasks > 0 ? Math.min(minPerDay, remainingTasks) : 0,
-      Math.min(maxPerDay, ideal)
-    );
-    const slice = taskPool.slice(cursor, cursor + take);
-    cursor += slice.length;
+    let slice: StudyPlanTask[] = [];
+    if (!isPremium && d < 2) {
+      // Days 1 & 2 for free users: draw strictly from freeDay12Tasks (Station 1 + mistakes)
+      const remFree = freeDay12Tasks.length - cursor;
+      const takeFree =
+        d === 0
+          ? Math.min(maxPerDay, Math.max(1, Math.ceil(remFree / 2)))
+          : Math.min(maxPerDay, Math.max(0, remFree));
+      slice = freeDay12Tasks.slice(cursor, cursor + takeFree);
+      cursor += slice.length;
+      if (d === 1) {
+        // Advance cursor to start of vipLaterTasks for Day 3+
+        cursor = freeDay12Tasks.length;
+      }
+    } else {
+      const remainingDays = 6 - d;
+      const remainingTasks = orderedPool.length - cursor;
+      const ideal = Math.ceil(remainingTasks / remainingDays);
+      const take = Math.max(
+        remainingTasks > 0 ? Math.min(minPerDay, remainingTasks) : 0,
+        Math.min(maxPerDay, ideal)
+      );
+      slice = orderedPool.slice(cursor, cursor + take);
+      cursor += slice.length;
+    }
 
     // If pool ran out for later days, add focused mistake review / practice review
     if (slice.length === 0) {
