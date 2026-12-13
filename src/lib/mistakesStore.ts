@@ -8,6 +8,7 @@ export interface SavedMistake {
   lessonId: string;
   chosenOption: number;
   correctOption: number;
+  status?: "wrong" | "skipped";
   createdAt: string;
   mastered?: boolean;
   masteredAt?: string;
@@ -59,6 +60,7 @@ export function recordMistakesBatch(
     lessonId: string;
     chosenOption: number;
     correctOption: number;
+    status?: "wrong" | "skipped";
   }>
 ): void {
   if (items.length === 0) return;
@@ -75,6 +77,7 @@ export function recordMistakesBatch(
       lessonId: item.lessonId,
       chosenOption: item.chosenOption,
       correctOption: item.correctOption,
+      status: item.status ?? (item.chosenOption < 0 ? "skipped" : "wrong"),
       createdAt: now,
       mastered: false,
     });

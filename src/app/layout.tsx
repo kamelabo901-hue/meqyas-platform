@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
+
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "";
+const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || "";
+const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
 
 export const metadata: Metadata = {
   title: "مِقياس | منصة مش بتشرح.. بتقيس",
@@ -47,6 +52,27 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f7f8ef] text-slate-900 overflow-x-hidden">
+        {GA_ID && (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
+              strategy="afterInteractive"
+            />
+            <Script id="ga4-init" strategy="afterInteractive">
+              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');`}
+            </Script>
+          </>
+        )}
+        {CLARITY_ID && (
+          <Script id="clarity-init" strategy="afterInteractive">
+            {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${CLARITY_ID}");`}
+          </Script>
+        )}
+        {META_PIXEL_ID && (
+          <Script id="meta-pixel-init" strategy="afterInteractive">
+            {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${META_PIXEL_ID}');fbq('track','PageView');`}
+          </Script>
+        )}
         <Navbar />
         <main className="flex-1">{children}</main>
         <footer className="py-6 px-4 border-t border-slate-200/80 bg-white/70 text-center text-xs text-slate-500">
@@ -62,6 +88,13 @@ export default function RootLayout({
                 className="text-emerald-700 hover:underline"
               >
                 دعم واتساب مباشر: 01033667940 ↗
+              </a>
+              <span className="text-slate-300">•</span>
+              <a
+                href="/summaries"
+                className="text-slate-600 hover:text-indigo-700 hover:underline"
+              >
+                مكتبة الملخصات
               </a>
               <span className="text-slate-300">•</span>
               <a

@@ -28,6 +28,7 @@ import {
   saveExamAttempt,
 } from "@/lib/platformStore";
 import { loadSavedStudyPlan, saveStudyPlan } from "@/lib/studyPlanEngine";
+import { trackEvent } from "@/lib/analytics";
 import { Lesson, Question } from "@/types/platform";
 import QuestionDiagram from "@/components/QuestionDiagram";
 import BidiText from "@/components/BidiText";
@@ -98,6 +99,7 @@ function RemedialContent() {
     }
     setShowShortVideo(false);
     setPhetLoaded(false);
+    trackEvent("remedial_start", { lesson_id: lessonId });
     const stu = getCurrentStudent();
     const ent = getStudentRewardEntitlements(stu);
     setIsPremium(ent.isPremium);
@@ -286,6 +288,11 @@ function RemedialContent() {
       }
     }
 
+    trackEvent("remedial_complete", {
+      lesson_id: lesson.id,
+      score: finalScore,
+      total: questions.length,
+    });
     setStep("done");
   };
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BarChart3, Crown, Flame, LogIn, RotateCcw, Trophy, UserCircle2, Volume2, VolumeX, Zap } from "lucide-react";
+import { BarChart3, BookOpen, Crown, Flame, LogIn, RotateCcw, Trophy, UserCircle2, Volume2, VolumeX, Zap } from "lucide-react";
 import AuthModal from "@/components/AuthModal";
 import {
   getCurrentStudent,
@@ -146,8 +146,20 @@ export default function Navbar() {
               </Link>
 
               <Link
+                href="/summaries"
+                className={`hidden sm:inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-full transition whitespace-nowrap ${
+                  pathname === "/summaries"
+                    ? "bg-indigo-600 text-white"
+                    : "text-slate-600 hover:text-slate-900 bg-slate-100"
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>الملخصات</span>
+              </Link>
+
+              <Link
                 href="/contest"
-                className={`hidden sm:inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-full transition ${
+                className={`hidden sm:inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-full transition whitespace-nowrap ${
                   pathname === "/contest"
                     ? "bg-amber-400 text-slate-950"
                     : "text-amber-800 hover:bg-amber-100 bg-amber-50 border border-amber-200"

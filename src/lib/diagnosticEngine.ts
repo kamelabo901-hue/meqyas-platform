@@ -143,10 +143,29 @@ export function calculateRealRanking(params: {
       ? subjectId
       : "physics";
 
-  // Real attempts stored locally/in DB for this subject
-  const subjectAttempts = storedAttempts.filter((a) => a.subjectId === subjectId);
-  const govRealAttempts = subjectAttempts.filter(
-    (a) => a.governorate === governorate
+  // Deduplicate real attempts by unique student (best score per student) so retakes don't inflate participant count
+  const uniqueBestByStudent = (list: ExamAttempt[]): ExamAttempt[] => {
+    const byKey = new Map<string, ExamAttempt>();
+    for (const a of list) {
+      const key = (a.studentId || a.studentName || a.id).trim().toLowerCase();
+      const prev = byKey.get(key);
+      const aNorm = a.total > 0 ? a.score / a.total : 0;
+      const pNorm = prev && prev.total > 0 ? prev.score / prev.total : -1;
+      if (!prev || aNorm > pNorm) {
+        byKey.set(key, a);
+      }
+    }
+    return Array.from(byKey.values());
+  };
+
+  // Real attempts stored locally/in DB for this subject (unique students)
+  const subjectAttempts = uniqueBestByStudent(
+    storedAttempts.filter((a) => a.subjectId === subjectId)
+  );
+  const govRealAttempts = uniqueBestByStudent(
+    storedAttempts.filter(
+      (a) => a.subjectId === subjectId && a.governorate === governorate
+    )
   );
 
   const govSeed =

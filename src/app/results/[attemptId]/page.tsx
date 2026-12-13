@@ -107,10 +107,16 @@ export default function ResultsDiagnosisPage() {
     });
   }, [allAttempts, attempt, useBenchmark]);
 
-  // Build real dynamic Top-3 Governorate Podium merging actual cloud/local attempts!
+  // Build real dynamic Top-5 Governorate Podium merging actual cloud/local attempts!
   // IMPORTANT: Kept unconditionally before early returns so hook count never changes across renders.
   const govTopThree = useMemo(() => {
     if (!attempt) return [];
+    const formatDisplayName = (raw: string) => {
+      const parts = raw.trim().split(/\s+/).filter(Boolean);
+      if (parts.length <= 1) return parts[0] || "طالب";
+      const secondInitial = parts[1].replace(/\.$/, "").charAt(0);
+      return `${parts[0]} ${secondInitial}.`;
+    };
     const realGov = allAttempts.filter(
       (a) =>
         a.governorate === attempt.governorate &&
@@ -128,7 +134,7 @@ export default function ResultsDiagnosisPage() {
       const prev = bestByStudent.get(key);
       if (!prev || a.score > prev.score) {
         bestByStudent.set(key, {
-          name: a.studentName,
+          name: formatDisplayName(a.studentName),
           score: a.score,
           total: a.total || 20,
           isMe,
@@ -138,21 +144,23 @@ export default function ResultsDiagnosisPage() {
     const entries = Array.from(bestByStudent.values()).filter(
       (e) =>
         !/تجريبي|اختبار كيو|^طالب$/.test(e.name.trim()) &&
-        (!e.isMe || (ranking ? ranking.rank <= 3 : true))
+        (!e.isMe || (ranking ? ranking.rank <= 5 : true))
     );
     const fallbackSeeds = [
       { name: "يوسف م.", score: 20, total: 20, isMe: false },
       { name: "مريم أ.", score: 19, total: 20, isMe: false },
       { name: "عمر خ.", score: 19, total: 20, isMe: false },
+      { name: "ندى ط.", score: 18, total: 20, isMe: false },
+      { name: "زياد ح.", score: 18, total: 20, isMe: false },
     ];
     for (const seed of fallbackSeeds) {
-      if (entries.length >= 4) break;
+      if (entries.length >= 6) break;
       if (!entries.some((e) => e.name === seed.name)) {
         entries.push(seed);
       }
     }
     entries.sort((a, b) => b.score - a.score);
-    return entries.slice(0, 3);
+    return entries.slice(0, 5);
   }, [allAttempts, attempt, ranking]);
 
   if (loading) {
@@ -681,7 +689,7 @@ export default function ResultsDiagnosisPage() {
         </div>
         <div className="space-y-1.5 text-xs">
           {govTopThree.map((row, i) => {
-            const medals = ["🥇", "🥈", "🥉"];
+            const medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
             return (
               <div
                 key={i}

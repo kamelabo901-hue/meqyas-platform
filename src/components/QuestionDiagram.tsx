@@ -88,6 +88,9 @@ export default function QuestionDiagram({ type }: Props) {
         <svg viewBox="0 0 360 175" className="w-full max-w-[340px] h-auto">
           {/* Main Loop */}
           <rect x="55" y="45" width="250" height="105" fill="none" stroke="#0f172a" strokeWidth="3" rx="6" />
+          {/* Ammeter in series on left wire */}
+          <circle cx="55" cy="98" r="16" fill="#ecfdf5" stroke="#059669" strokeWidth="2.5" />
+          <text x="49" y="104" fill="#059669" fontSize="16" fontWeight="900">A</text>
           {/* Battery at top */}
           <rect x="158" y="34" width="44" height="22" fill="#f8fafc" />
           <line x1="170" y1="28" x2="170" y2="62" stroke="#0f172a" strokeWidth="3" />

@@ -33,6 +33,7 @@ import {
   isValidEgyptianMobile,
   normalizeEgyptianPhone,
 } from "@/lib/phoneUtils";
+import { trackEvent } from "@/lib/analytics";
 
 function toWhatsappUrl(rawPhone: string, message: string): string {
   const clean = normalizeEgyptianPhone(rawPhone) || "01033667940";
@@ -76,7 +77,8 @@ function SubscribeFlow() {
       setSettings(getAdminSettings());
       if (res?.isPremium) setIsPremium(true);
     });
-  }, []);
+    trackEvent("subscribe_view", { reason: reason || "direct" });
+  }, [reason]);
 
   if (!settings) return null;
 
@@ -168,6 +170,11 @@ function SubscribeFlow() {
         createdAt: new Date().toISOString(),
       });
 
+      trackEvent("payment_submit", {
+        plan: selectedPlan,
+        method,
+        amount_egp: amount,
+      });
       setSubmitted(true);
     } finally {
       setSubmitting(false);
@@ -258,10 +265,10 @@ function SubscribeFlow() {
           </div>
           <div>
             <p className="text-xs font-black text-slate-900">
-              بنك مصنّف بالباب والفخ (٦ مواد)
+              بنك مصنّف بالباب والفخ (٥ مواد لشعبتك — ٦ مواد بالمنصة)
             </p>
             <p className="text-[11px] text-slate-500 font-semibold">
-              يُحدّث أسبوعياً بأفكار امتحانات الوزارة لدفعة ٢٠٢٧
+              مُعدّ ومُراجع وفق مواصفات امتحانات الوزارة لدفعة ٢٠٢٧ بإشراف م. محمد كامل
             </p>
           </div>
         </div>
@@ -321,7 +328,7 @@ function SubscribeFlow() {
             </li>
             <li className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              شامل الـ ٦ مواد الآن (بما فيها الأحياء والرياضيات)
+              شامل الـ ٥ مواد لشعبتك (علمي علوم أو رياضة — ٦ مواد بالمنصة)
             </li>
             <li className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -446,10 +453,53 @@ function SubscribeFlow() {
         </div>
       </div>
 
+      {/* Frequently Asked Questions (FAQ) right above Payment */}
+      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3">
+        <h2 className="text-base sm:text-lg font-black text-slate-900">
+          الأسئلة الشائعة قبل الاشتراك (بصراحة ومن الآخر)
+        </h2>
+        <div className="divide-y divide-slate-100 text-xs sm:text-sm">
+          {[
+            {
+              q: "هل الاشتراك بيتجدد تلقائياً أو بيسحب من محفظتي؟",
+              a: "لأ إطلاقاً — الدفع يدوي بالكامل عن طريق فودافون كاش أو InstaPay، ومفيش أي تجديد تلقائي أو سحب بدون علمك.",
+            },
+            {
+              q: "إزاي بيتم الاسترجاع خلال ٤٨ ساعة لو معجبنيش؟",
+              a: "لو جرّبت الاشتراك وملاقيتش إنه فادك فعلاً، ابعتلنا رسالة واتساب على 01033667940 خلال ٤٨ ساعة من التفعيل وهنرجّعلك المبلغ كامل على نفس المحفظة أو InstaPay.",
+            },
+            {
+              q: "هل الشعبة الأدبية متاحة حالياً؟",
+              a: "حالياً «مِقياس» مخصّص لطلاب ٣ ثانوي علمي علوم وعلمي رياضة فقط (٥ مواد لكل شعبة — ٦ مواد إجمالاً بالمنصة)، عشان نضمن أعلى جودة علمية قبل التوسع لأدبي.",
+            },
+            {
+              q: "لو غيرت موبايلي أو فتحت من اللابتوب.. اشتراكي هيروح؟",
+              a: "أبداً! بتدخل بحساب جوجل أو رقم موبايلك + الكود السري من أي جهاز. فقط قاعدة الجهاز الواحد معناها إن لو فتحت على جهاز جديد الجلسة القديمة بتتقفل تلقائياً لحماية اشتراكك من التوزيع.",
+            },
+            {
+              q: "إيه الفرق بين «مِقياس VIP» وفيديوهات يوتيوب المجانية؟",
+              a: "يوتيوب فيه ساعات شرح طويلة بس مش بيقيسك ولا بيقولك إنت واقع فين! مِقياس بيديك تشخيص دقيق بالباب، أفخاخ امتحان الوزارة، محاكاة PhET التفاعلية، دفتر أخطائي التلقائي، وخطة إنقاذ ٧ أيام مرنة — والفيديو المقصوص مجرد أداة مساعدة سريعة جوه المحطة.",
+            },
+          ].map((item, idx) => (
+            <details key={idx} className="py-3 group">
+              <summary className="font-black text-slate-900 cursor-pointer list-none flex items-center justify-between gap-2">
+                <span>{item.q}</span>
+                <span className="text-blue-600 font-black text-base group-open:rotate-45 transition-transform">
+                  +
+                </span>
+              </summary>
+              <p className="text-slate-600 font-semibold leading-relaxed mt-2 pr-1">
+                {item.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </div>
+
       {/* Zero-Fee Vodafone Cash / InstaPay Form */}
       {!submitted ? (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h2 className="text-lg font-black text-slate-900">
               خطوة الدفع والتفعيل السريع ({amount} ج.م فقط)
             </h2>
@@ -458,6 +508,10 @@ function SubscribeFlow() {
               تفعيل خلال ١٥ دقيقة
             </span>
           </div>
+          <p className="text-[11px] font-bold text-slate-500 mb-4">
+            ساعات التفعيل اليومية: من ٩ صباحاً حتى ١٢ منتصف الليل (وأي طلب بعد
+            منتصف الليل بيتفعّل أول حاجة الصبح وتتحسب مدة الاشتراك من لحظة التفعيل).
+          </p>
 
           <div className="grid grid-cols-2 gap-3 mb-5">
             <button

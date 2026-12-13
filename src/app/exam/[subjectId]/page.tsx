@@ -51,6 +51,7 @@ import {
   isValidEgyptianMobile,
   normalizeEgyptianPhone,
 } from "@/lib/phoneUtils";
+import { trackEvent } from "@/lib/analytics";
 
 function ExamRunner() {
   const params = useParams<{ subjectId: string }>();
@@ -109,6 +110,7 @@ function ExamRunner() {
 
   useEffect(() => {
     startTimeRef.current = Date.now();
+    trackEvent("exam_start", { subject: subjectId, scope });
     const existing = getCurrentStudent();
     if (existing) {
       setStudentName(existing.name);
@@ -266,22 +268,28 @@ function ExamRunner() {
           createdAt: new Date().toISOString(),
         };
 
-        await saveExamAttempt(attempt);
+        // Save attempt (fire-and-forget cloud sync when skipping phone gate for instant navigation)
+        if (phone.trim()) {
+          await saveExamAttempt(attempt);
+        } else {
+          void saveExamAttempt(attempt);
+        }
 
-        // Automatically record wrong answers in Mistakes Notebook
-        const wrongItems = questions
-          .filter(
-            (q) =>
-              answers[q.id] !== undefined && answers[q.id] !== q.correctIndex
-          )
-          .map((q) => ({
-            questionId: q.id,
-            subject: subjectId,
-            lessonId: q.lessonId,
-            chosenOption: answers[q.id],
-            correctOption: q.correctIndex,
-          }));
-        recordMistakesBatch(wrongItems);
+        // Automatically record wrong AND unanswered (skipped) questions in Mistakes Notebook
+        const mistakeItems = questions
+          .filter((q) => answers[q.id] !== q.correctIndex)
+          .map((q) => {
+            const isSkipped = answers[q.id] === undefined;
+            return {
+              questionId: q.id,
+              subject: subjectId,
+              lessonId: q.lessonId,
+              chosenOption: isSkipped ? -1 : answers[q.id],
+              correctOption: q.correctIndex,
+              status: (isSkipped ? "skipped" : "wrong") as "skipped" | "wrong",
+            };
+          });
+        recordMistakesBatch(mistakeItems);
 
         if (typeof window !== "undefined") {
           try {
@@ -293,6 +301,12 @@ function ExamRunner() {
 
         awardXp(100 + evaluation.score * 5);
         playCelebrationSound();
+        trackEvent("exam_complete", {
+          subject: subjectId,
+          scope,
+          score: evaluation.score,
+          total: evaluation.total,
+        });
         router.push(`/results/${attemptId}`);
       } finally {
         setIsSaving(false);
@@ -531,8 +545,8 @@ function ExamRunner() {
         </div>
       </div>
 
-      {/* Compact Free-Navigation Question Strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3 no-scrollbar">
+      {/* Compact 2-Row Free-Navigation Question Grid (Zero Horizontal Scroll) */}
+      <div className="grid grid-cols-10 gap-1.5 pb-2 mb-3">
         {questions.map((q, idx) => {
           const isCurrent = idx === currentIndex;
           const isAnswered = answers[q.id] !== undefined;
@@ -548,7 +562,7 @@ function ExamRunner() {
                 setCurrentIndex(idx);
               }}
               aria-label={`سؤال ${idx + 1}`}
-              className={`w-7 h-7 rounded-lg text-[11px] font-black shrink-0 border transition ${
+              className={`h-7 rounded-lg text-[11px] font-black border transition ${
                 isCurrent
                   ? "bg-blue-600 text-white border-blue-700 ring-2 ring-blue-200"
                   : isFlagged

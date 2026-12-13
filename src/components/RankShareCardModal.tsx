@@ -90,9 +90,12 @@ export default function RankShareCardModal({
     ctx.strokeStyle = "rgba(59, 130, 246, 0.5)";
     ctx.strokeRect(180, 380, W - 360, 230);
 
+    // Force LTR for "score / total" so it never flips to "20 / 5" in RTL canvas
+    ctx.direction = "ltr";
     ctx.fillStyle = "#60a5fa";
     ctx.font = "900 105px Cairo, Tahoma, sans-serif";
     ctx.fillText(`${score} / ${total}`, W / 2, 505);
+    ctx.direction = "rtl";
 
     const pct = total > 0 ? Math.round((score / total) * 100) : 0;
     ctx.fillStyle = "#e2e8f0";
@@ -101,20 +104,26 @@ export default function RankShareCardModal({
 
     // Rank Highlight Banner
     ctx.fillStyle = "#fbbf24";
-    ctx.fillRect(140, 665, W - 280, 175);
+    ctx.fillRect(120, 665, W - 240, 175);
 
     ctx.fillStyle = "#0f172a";
-    ctx.font = "900 56px Cairo, Tahoma, sans-serif";
+    ctx.font = "900 46px Cairo, Tahoma, sans-serif";
     ctx.fillText(
       isGovRank
         ? `المركز #${rank} على محافظة ${governorate}`
         : `المركز #${rank} على مستوى الجمهورية`,
       W / 2,
-      745
+      745,
+      W - 290
     );
 
-    ctx.font = "800 32px Cairo, Tahoma, sans-serif";
-    ctx.fillText(`وسط ${totalParticipants} طالب امتحنوا نفس الاختبار`, W / 2, 805);
+    ctx.font = "800 30px Cairo, Tahoma, sans-serif";
+    ctx.fillText(
+      `وسط ${totalParticipants} طالب امتحنوا نفس الاختبار`,
+      W / 2,
+      805,
+      W - 290
+    );
 
     // Footer Challenge CTA
     ctx.fillStyle = "#ffffff";

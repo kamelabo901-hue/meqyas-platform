@@ -278,6 +278,11 @@ export default function StudyPlanWidget({ focusAttemptId }: Props) {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-indigo-800 bg-indigo-50 border border-indigo-200 px-3 py-2 rounded-xl">
+            <span>✓ اليوم ١ و ٢ مفتوحان مجاناً بالكامل لمادة واحدة</span>
+            <span className="text-amber-800">الأيام ٣ إلى ٧ + دمج المواد (VIP)</span>
+          </div>
+
           <button
             type="button"
             onClick={handleGenerate}

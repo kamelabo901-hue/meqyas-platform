@@ -19,24 +19,29 @@ const ARABIC_CHAR_RE = /[\u0600-\u06FF]/;
  * - Atomic numbers & ions: `₂₉Cu²⁺`, `CO₂`, `SO₂`, `CH₄`, `2Fe₂O₃·3H₂O`
  * - Units & values: `220V`, `0.4T`, `100√2 V`, `50Hz`, `10⁻¹⁴`
  */
-const ATOM =
-  "(?:\\([^()\\u0600-\\u06FF]+\\)(?:[¹²³⁰-⁹⁺⁻]+)?|\\[[^\\[\\]\\u0600-\\u06FF]+\\](?:[¹²³⁰-⁹⁺⁻]+)?|(?:[+\\-±√]?[₀-₉¹²³⁰-⁹]+|[+\\-±√]?\\d+(?:\\.\\d+)?\\s*)?[A-Za-zΔλμρσητΩπ][A-Za-z0-9₀-₉¹²³⁰-⁹⁺⁻·_/^()=<>±√Ωπ°%:'\"-]*|[+\\-±√]?\\d+(?:\\.\\d+)?(?:[¹²³⁰-⁹⁺⁻]+)?(?:\\s*(?:cm|mm|m\\/s|m|kg|g|Ω|V|A|W|T|Hz|Wb|K|°C|M|mol))?)";
+const UNITS = "cm|mm|m\\/s|m|kg|g|Ω|V|A|W|T|Hz|Wb|K|°C|M|mol|C|J|N|eV|Pa|L";
 
-const OP = "(?:[+\\-×÷=<>⇌→•·/]|<=|>=|!=)";
+const ATOM =
+  `(?:\\([^()\\u0600-\\u06FF]+\\)(?:[¹²³⁰-⁹⁺⁻]+)?|\\[[^\\[\\]\\u0600-\\u06FF]+\\](?:[¹²³⁰-⁹⁺⁻]+)?|(?:[+\\-±√]?[₀-₉¹²³⁰-⁹]+|[+\\-±√]?\\d+(?:\\.\\d+)?\\s*)?[A-Za-zΔλμρσητΩπ][A-Za-z0-9₀-₉¹²³⁰-⁹⁺⁻·_/^=<>±√Ωπ°%:'"-]*(?:\\([^()\\u0600-\\u06FF]+\\)(?:[¹²³⁰-⁹⁺⁻]+)?)?|[+\\-±√]?\\d+(?:\\.\\d+)?(?:[¹²³⁰-⁹⁺⁻]+)?(?:\\([^()\\u0600-\\u06FF]+\\))?(?:\\s*(?:${UNITS})(?![A-Za-z]))?)`;
+
+const OP = "(?:->|<=|>=|!=|[+\\-×÷=<>⇌→•·/])";
 
 const LTR_SEGMENT_RE = new RegExp(
   `(?!\\s)(?:` +
     // 1. Electron config like [Ar] 4s¹ 3d¹⁰
     `\\[[^\\[\\]\\u0600-\\u06FF]*[A-Za-zΔλμρσητΩπ][^\\[\\]\\u0600-\\u06FF]*\\](?:\\s*(?:[0-9]+[spdf][¹²³⁰-⁹0-9]*|\\([^()\\u0600-\\u06FF]+\\)))*` +
     `|` +
-    // 2. Full equation or formula starting with a Latin/symbol/parenthesized/number atom + optional chained operators & atoms (including parenthesized RHS like I = (10 - 4) / (4 + 1 + 1))
-    `(?:[₀-₉¹²³⁰-⁹]+|\\d+(?:\\.\\d+)?\\s*)?[A-Za-zΔλμρσητΩπ][A-Za-z0-9₀-₉¹²³⁰-⁹⁺⁻·_/^()=<>±√Ωπ°%:'"-]*(?:\\s*${OP}\\s*${ATOM})*` +
+    // 2. Full equation or formula starting with a Latin/symbol/number atom + optional chained operators & atoms
+    `(?:[₀-₉¹²³⁰-⁹]+|\\d+(?:\\.\\d+)?\\s*)?[A-Za-zΔλμρσητΩπ][A-Za-z0-9₀-₉¹²³⁰-⁹⁺⁻·_/^=<>±√Ωπ°%:'"-]*(?:\\([^()\\u0600-\\u06FF]+\\)(?:[¹²³⁰-⁹⁺⁻]+)?)?(?:\\s*${OP}\\s*${ATOM})*` +
     `|` +
-    // 3. Parenthesized signed number or formula/symbol like (+6), (-2), (I), (NH₃), (Fe₃C), (pH = 4), (10 - 4) / (4 + 1 + 1)
+    // 3. Parenthesized signed number or formula/symbol like (+6), (-2), (I), (NH₃), (Fe₃C), (pH = 4), (V ÷ I)
     `\\([^()\\u0600-\\u06FF]*(?:[A-Za-zΔλμρσητΩπ]|[+\\-]\\d|\\d\\s*[+\\-×÷/=]\\s*\\d)[^()\\u0600-\\u06FF]*\\)(?:[¹²³⁰-⁹⁺⁻]+)?(?:\\s*${OP}\\s*${ATOM})*` +
     `|` +
-    // 4. Standalone numeric measurement with unit like 20cm, 5m/s, 0.4T, 220V
-    `\\d+(?:\\.\\d+)?\\s*(?:cm|mm|m\\/s|m|kg|g|Ω|V|A|W|T|Hz|Wb|K|°C|M|mol)\\b` +
+    // 4. Standalone numeric measurement with unit like 20cm, 5m/s, 0.4T, 220V, 1.6×10⁻¹⁹ C
+    `[+\\-]?\\d+(?:\\.\\d+)?(?:[¹²³⁰-⁹⁺⁻]+)?\\s*(?:${UNITS})\\b` +
+    `|` +
+    // 5. Standalone negative number inside Arabic math like س = -1
+    `(?<=\\s|=|^)-\\d+(?:\\.\\d+)?(?=\\s|[،؛.؟!,\\)]|$)` +
   `)`,
   "g"
 );

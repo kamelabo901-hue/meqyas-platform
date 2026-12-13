@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookMarked,
+  BookOpen,
   CheckCircle2,
   Copy,
   Crown,
@@ -192,28 +193,52 @@ export default function ProgressReportPage() {
         );
       })()}
 
-      {/* Mistakes Notebook Entry Card */}
-      <Link
-        href="/mistakes"
-        className="block rounded-3xl bg-rose-50 hover:bg-rose-100/80 border-2 border-rose-200 p-5 transition"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
-              <BookMarked className="w-5 h-5" />
+      {/* Mistakes Notebook & Summaries Quick Links */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Link
+          href="/mistakes"
+          className="block rounded-3xl bg-rose-50 hover:bg-rose-100/80 border-2 border-rose-200 p-5 transition"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                <BookMarked className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-black text-rose-950">
+                  دفتر أخطائي ({activeMistakesCount} خطأ نشط)
+                </h2>
+                <p className="text-xs font-bold text-rose-800">
+                  راجع أخطاءك والأسئلة المتروكة وامتحن نفسك فيها.
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-black text-rose-950">
-                دفتر أخطائي التلقائي ({activeMistakesCount} خطأ نشط)
-              </h2>
-              <p className="text-xs font-bold text-rose-800">
-                راجع كل سؤال غلطت فيه وامتحن نفسك في أخطائك بس لحد ما تتقنها.
-              </p>
-            </div>
+            <ArrowLeft className="w-5 h-5 text-rose-700 shrink-0" />
           </div>
-          <ArrowLeft className="w-5 h-5 text-rose-700 shrink-0" />
-        </div>
-      </Link>
+        </Link>
+
+        <Link
+          href="/summaries"
+          className="block rounded-3xl bg-indigo-50 hover:bg-indigo-100/80 border-2 border-indigo-200 p-5 transition"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-black text-indigo-950">
+                  مكتبة الملخصات والفيديوهات
+                </h2>
+                <p className="text-xs font-bold text-indigo-800">
+                  قوانين وأفخاخ الوزارة لـ ٥ مواد لكل شعبة (٦ مواد بالمنصة).
+                </p>
+              </div>
+            </div>
+            <ArrowLeft className="w-5 h-5 text-indigo-700 shrink-0" />
+          </div>
+        </Link>
+      </div>
 
       {/* 7-Day Flexible Rescue Study Plan */}
       <StudyPlanWidget />

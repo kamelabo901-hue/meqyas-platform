@@ -21,7 +21,12 @@ import {
   markMistakeMastered,
   SavedMistake,
 } from "@/lib/mistakesStore";
-import { getAllQuestions, getCurrentStudent } from "@/lib/platformStore";
+import {
+  getAllQuestions,
+  getCurrentStudent,
+  getMyAttempts,
+  getStudentRewardEntitlements,
+} from "@/lib/platformStore";
 import { Question, SubjectId } from "@/types/platform";
 import BidiText from "@/components/BidiText";
 import QuestionDiagram from "@/components/QuestionDiagram";
@@ -46,6 +51,9 @@ function MistakesNotebookContent() {
   const [activeMistakes, setActiveMistakes] = useState<SavedMistake[]>([]);
   const [masteredMistakes, setMasteredMistakes] = useState<SavedMistake[]>([]);
   const [isPremium, setIsPremium] = useState(false);
+  const [unlockedLessonIds, setUnlockedLessonIds] = useState<Set<string>>(
+    new Set()
+  );
 
   // Quick Self-Test Quiz Mode from Saved Mistakes
   const [quizMode, setQuizMode] = useState(false);
@@ -59,7 +67,17 @@ function MistakesNotebookContent() {
   const reload = () => {
     setActiveMistakes(getActiveMistakes());
     setMasteredMistakes(getMasteredMistakes());
-    setIsPremium(Boolean(getCurrentStudent()?.isPremium));
+    const stu = getCurrentStudent();
+    const ent = getStudentRewardEntitlements(stu);
+    setIsPremium(ent.isPremium);
+    const unlocked = new Set<string>();
+    const attempts = getMyAttempts();
+    for (const att of attempts) {
+      att.weakestThreeLessonIds
+        .slice(0, ent.unlockedWeakLessonsCount)
+        .forEach((id) => unlocked.add(id));
+    }
+    setUnlockedLessonIds(unlocked);
   };
 
   useEffect(() => {
@@ -354,21 +372,46 @@ function MistakesNotebookContent() {
             {visibleActive.map(({ mistake, question }) => {
               const subjName =
                 SUBJECTS_META.find((s) => s.id === mistake.subject)?.name || "";
+              const isSkipped =
+                mistake.status === "skipped" || mistake.chosenOption < 0;
+              const isLessonUnlocked =
+                isPremium || unlockedLessonIds.has(mistake.lessonId);
               return (
                 <div
                   key={mistake.questionId}
                   className="bg-white rounded-2xl p-4 sm:p-5 border-2 border-slate-200 space-y-2.5"
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-black">
-                    <span className="bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">
-                      {subjName}
-                    </span>
-                    <Link
-                      href={`/remedial/${mistake.lessonId}`}
-                      className="text-blue-700 hover:underline"
-                    >
-                      افتح المحطة العلاجية للدرس ↗
-                    </Link>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black">
+                    <div className="flex items-center gap-1.5">
+                      <span className="bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">
+                        {subjName}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full ${
+                          isSkipped
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-rose-100 text-rose-800"
+                        }`}
+                      >
+                        {isSkipped ? "متروك بدون إجابة" : "إجابة خاطئة"}
+                      </span>
+                    </div>
+                    {isLessonUnlocked ? (
+                      <Link
+                        href={`/remedial/${mistake.lessonId}`}
+                        className="text-blue-700 hover:underline whitespace-nowrap"
+                      >
+                        افتح المحطة العلاجية للدرس ↗
+                      </Link>
+                    ) : (
+                      <Link
+                        href="/subscribe?reason=remedial"
+                        className="inline-flex items-center gap-1 text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full hover:bg-amber-100 whitespace-nowrap"
+                      >
+                        <Lock className="w-3 h-3 shrink-0" />
+                        <span>المحطة العلاجية (VIP)</span>
+                      </Link>
+                    )}
                   </div>
 
                   <p className="font-black text-sm sm:text-base text-slate-900 leading-relaxed">
@@ -376,19 +419,32 @@ function MistakesNotebookContent() {
                   </p>
 
                   <div className="space-y-1 text-xs">
-                    <p className="text-rose-700 font-bold">
-                      ✗ إجابتك السابقة:{" "}
-                      <BidiText
-                        text={
-                          question.options[mistake.chosenOption] || "لم تُجب"
-                        }
-                      />
+                    <p
+                      className={`font-bold flex items-start gap-1.5 ${
+                        isSkipped ? "text-amber-800" : "text-rose-700"
+                      }`}
+                    >
+                      <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>
+                        {isSkipped ? "حالة السؤال: " : "إجابتك السابقة: "}
+                        <BidiText
+                          text={
+                            isSkipped
+                              ? "متروك بدون إجابة"
+                              : question.options[mistake.chosenOption] ||
+                                "لم تُجب"
+                          }
+                        />
+                      </span>
                     </p>
-                    <p className="text-emerald-700 font-extrabold">
-                      ✓ الإجابة الصحيحة:{" "}
-                      <BidiText
-                        text={question.options[question.correctIndex]}
-                      />
+                    <p className="text-emerald-700 font-extrabold flex items-start gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>
+                        الإجابة الصحيحة:{" "}
+                        <BidiText
+                          text={question.options[question.correctIndex]}
+                        />
+                      </span>
                     </p>
                     <p className="text-slate-700 bg-slate-50 p-2.5 rounded-xl font-semibold leading-relaxed">
                       💡 <BidiText text={question.explanation} />

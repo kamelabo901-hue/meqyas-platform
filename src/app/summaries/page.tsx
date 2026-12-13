@@ -71,18 +71,18 @@ function SummariesView() {
             فيديوهات المدرسين + مذكرات التريكات والقوانين
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            كل درس فيه: مقطع الفيديو بالوقت المحدد + مذكرة القوانين وأفخاخ
-            الوزارة + معمل PhET وامتحان تطبيقي.
+            مكتبة شاملة لـ ٥ مواد لكل شعبة (علمي علوم أو علمي رياضة — ٦ مواد إجمالاً بالمنصة):
+            مذكرة القوانين وأفخاخ الوزارة + معمل PhET التفاعلي + مقطع فيديو إنقاذ مقصوص لكل درس.
           </p>
         </div>
 
         {!isPremium && (
           <Link
             href="/subscribe"
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm shrink-0 shadow-lg transition"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm shrink-0 shadow-lg transition whitespace-nowrap"
           >
             <Crown className="w-4 h-4 text-amber-400" />
-            <span>فتح الـ ٥٢ درس كاملين (VIP)</span>
+            <span>فتح كل دروس المنصة ({getAllLessons().length} درس) — VIP</span>
           </Link>
         )}
       </div>
