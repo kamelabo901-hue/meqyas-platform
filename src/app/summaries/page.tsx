@@ -23,6 +23,7 @@ import {
   getStudentRewardEntitlements,
 } from "@/lib/platformStore";
 import { Lesson, SubjectId } from "@/types/platform";
+import BidiText from "@/components/BidiText";
 
 function formatSeconds(sec: number) {
   const m = Math.floor(sec / 60);
@@ -215,7 +216,7 @@ function SummariesView() {
                           <span>مذكرة الخلاصة ({card.title})</span>
                         </div>
                         <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
-                          {card.rule}
+                          <BidiText text={card.rule} />
                         </p>
                       </div>
 
@@ -225,7 +226,7 @@ function SummariesView() {
                           <span>أشهر فخ في الامتحان</span>
                         </div>
                         <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
-                          {card.examTrap}
+                          <BidiText text={card.examTrap} />
                         </p>
                       </div>
 
@@ -235,7 +236,7 @@ function SummariesView() {
                           <span>مفتاح الحل في ١٠ ثواني</span>
                         </div>
                         <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
-                          {card.quickKey}
+                          <BidiText text={card.quickKey} />
                         </p>
                       </div>
                     </div>

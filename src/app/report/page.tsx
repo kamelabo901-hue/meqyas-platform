@@ -5,17 +5,23 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
+  BookMarked,
   CheckCircle2,
+  Copy,
   Crown,
   LineChart,
   Lock,
   MapPin,
+  MessageCircle,
   Share2,
   Trophy,
+  X,
 } from "lucide-react";
 import { SUBJECTS_META } from "@/data/subjectsMeta";
 import CollegeForecastCard from "@/components/CollegeForecastCard";
+import StudyPlanWidget from "@/components/StudyPlanWidget";
 import { calculateRealRanking } from "@/lib/diagnosticEngine";
+import { getActiveMistakes } from "@/lib/mistakesStore";
 import {
   getAdminSettings,
   getAllAttempts,
@@ -30,12 +36,15 @@ export default function ProgressReportPage() {
   const [allAttempts, setAllAttempts] = useState<ExamAttempt[]>([]);
   const [useBenchmark, setUseBenchmark] = useState(true);
   const [copiedParentMsg, setCopiedParentMsg] = useState(false);
+  const [showParentModal, setShowParentModal] = useState(false);
+  const [activeMistakesCount, setActiveMistakesCount] = useState(0);
 
   useEffect(() => {
     setStudent(getCurrentStudent());
     setMyAttempts(getMyAttempts());
     setAllAttempts(getAllAttempts());
     setUseBenchmark(getAdminSettings().useBenchmarkCohort);
+    setActiveMistakesCount(getActiveMistakes().length);
   }, []);
 
   const isPremium = student?.isPremium ?? false;
@@ -85,7 +94,7 @@ export default function ProgressReportPage() {
     return { subj, latest, count: subAttempts.length, rankInfo };
   });
 
-  const handleCopyParentReport = async () => {
+  const buildParentReportText = () => {
     const stuName = student?.name || attempts[0].studentName;
     const gov = student?.governorate || attempts[0].governorate;
     const lines = [
@@ -99,10 +108,10 @@ export default function ProgressReportPage() {
       );
     }
     lines.push("تم تحديد الدروس التي تحتاج تقوية وخطة علاجها على المنصة.");
-    await navigator.clipboard.writeText(lines.join("\n"));
-    setCopiedParentMsg(true);
-    setTimeout(() => setCopiedParentMsg(false), 3000);
+    return lines.join("\n");
   };
+
+  const parentReportText = buildParentReportText();
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 pb-20 space-y-6">
@@ -124,25 +133,42 @@ export default function ProgressReportPage() {
 
         <button
           type="button"
-          onClick={handleCopyParentReport}
+          onClick={() => setShowParentModal(true)}
           className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shrink-0 transition"
         >
           <Share2 className="w-4 h-4" />
-          <span>
-            {copiedParentMsg
-              ? "تم نسخ تقرير ولي الأمر!"
-              : "نسخ التقرير لولي الأمر (واتساب)"}
-          </span>
+          <span>نسخ التقرير لولي الأمر (واتساب)</span>
         </button>
       </div>
 
-      {/* Overall Transparent Average across latest attempt of each tested subject */}
+      {/* Show 320/College Forecast ONLY after testing >= 3 subjects! */}
       {(() => {
         const testedLatest = latestBySubject
           .map((item) => item.latest)
           .filter((a): a is ExamAttempt => Boolean(a));
         const totalScore = testedLatest.reduce((s, a) => s + a.score, 0);
         const totalPossible = testedLatest.reduce((s, a) => s + a.total, 0);
+        const avgPct =
+          totalPossible > 0 ? Math.round((totalScore / totalPossible) * 100) : 0;
+
+        if (testedLatest.length < 3) {
+          return (
+            <div className="bg-white rounded-3xl p-6 border-2 border-slate-200 shadow-sm space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base sm:text-lg font-black text-slate-900">
+                  ملخص إتقانك الحالي ({testedLatest.length} من {activeSubjects.length} مواد)
+                </h2>
+                <span className="text-sm font-black bg-blue-50 text-blue-700 px-3 py-1 rounded-full">
+                  متوسط المواد المختبَرة: {avgPct}%
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 font-semibold leading-relaxed">
+                امتحن <strong>٣ مواد على الأقل</strong> عشان يظهرلك مؤشر المجموع الاسترشادي من ٣٢٠ وتوقعات التنسيق بدقة بدون أرقام مبالغ فيها.
+              </p>
+            </div>
+          );
+        }
+
         return (
           <CollegeForecastCard
             score={totalScore}
@@ -155,6 +181,32 @@ export default function ProgressReportPage() {
           />
         );
       })()}
+
+      {/* Mistakes Notebook Entry Card */}
+      <Link
+        href="/mistakes"
+        className="block rounded-3xl bg-rose-50 hover:bg-rose-100/80 border-2 border-rose-200 p-5 transition"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+              <BookMarked className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-black text-rose-950">
+                دفتر أخطائي التلقائي ({activeMistakesCount} خطأ نشط)
+              </h2>
+              <p className="text-xs font-bold text-rose-800">
+                راجع كل سؤال غلطت فيه وامتحن نفسك في أخطائك بس لحد ما تتقنها.
+              </p>
+            </div>
+          </div>
+          <ArrowLeft className="w-5 h-5 text-rose-700 shrink-0" />
+        </div>
+      </Link>
+
+      {/* 7-Day Flexible Rescue Study Plan */}
+      <StudyPlanWidget />
 
       {/* Subject-by-Subject Radar Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -317,6 +369,58 @@ export default function ProgressReportPage() {
           </div>
         )}
       </div>
+
+      {/* Parent Report Preview Modal */}
+      {showParentModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900">
+                معاينة تقرير ولي الأمر قبل الإرسال
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowParentModal(false)}
+                aria-label="إغلاق"
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <pre className="whitespace-pre-wrap font-sans text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 max-h-64 overflow-y-auto leading-relaxed">
+              {parentReportText}
+            </pre>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(parentReportText);
+                  setCopiedParentMsg(true);
+                  setTimeout(() => setCopiedParentMsg(false), 2500);
+                }}
+                className="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-1.5"
+              >
+                <Copy className="w-4 h-4" />
+                <span>{copiedParentMsg ? "تم النسخ ✓" : "نسخ النص"}</span>
+              </button>
+
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(
+                  parentReportText
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>إرسال عبر واتساب</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -471,16 +471,10 @@ export async function dbRecordReferralIfEligible(params: {
         .eq("referrer_code", code);
 
       const newCount = count ?? (referrer.successful_referrals || 0) + 1;
-      const patch: Record<string, unknown> = {
-        successful_referrals: newCount,
-      };
-      if (newCount >= 5 && !referrer.is_premium) {
-        patch.is_premium = true;
-        patch.vip_expires_at = new Date(
-          Date.now() + 7 * 24 * 60 * 60 * 1000
-        ).toISOString();
-      }
-      await sb.from("students").update(patch).eq("id", referrer.id);
+      await sb
+        .from("students")
+        .update({ successful_referrals: newCount })
+        .eq("id", referrer.id);
       return true;
     }
   }
@@ -517,12 +511,6 @@ export async function dbRecordReferralIfEligible(params: {
     (r) => r.referrerCode.toUpperCase() === code
   ).length;
   referrer.successfulReferrals = newCount;
-  if (newCount >= 5 && !referrer.isPremium) {
-    referrer.isPremium = true;
-    referrer.vipExpiresAt = new Date(
-      Date.now() + 7 * 24 * 60 * 60 * 1000
-    ).toISOString();
-  }
   await writeFallbackDb(sb, db);
   return true;
 }

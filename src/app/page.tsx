@@ -27,6 +27,7 @@ import {
 import { ExamAttempt, StreamType, SubjectId } from "@/types/platform";
 import DailyTrapCard from "@/components/DailyTrapCard";
 import PhoneRecoveryWidget from "@/components/PhoneRecoveryWidget";
+import ContestCountdownBanner from "@/components/ContestCountdownBanner";
 
 function HomeContent() {
   const router = useRouter();
@@ -164,7 +165,7 @@ function HomeContent() {
           />
           <div>
             <span className="inline-block text-[11px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full mb-1.5">
-              مِقياس ٣ ثانوي • مش بتشرح، بتقيس
+              مِقياس ٣ ثانوي علمي • مش بتشرح، بتقيس
             </span>
             <h1 className="text-xl sm:text-2xl font-black leading-snug text-white">
               تايه ومش عارف تبدأ منين؟
@@ -177,6 +178,8 @@ function HomeContent() {
       </div>
 
       <div className="mx-auto max-w-xl px-4 sm:px-6">
+      <ContestCountdownBanner />
+
       {invited && (
         <div className="mb-5 rounded-xl border border-[#d6edc5] bg-[#f3ffe4] px-4 py-3 text-sm font-bold text-[#335f21]">
           صاحبك دعاك للتحدي. ابدأ الاختبار وشوف نتيجتك.

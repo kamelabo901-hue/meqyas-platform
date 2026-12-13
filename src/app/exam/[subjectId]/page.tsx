@@ -43,6 +43,7 @@ import {
 import QuestionDiagram from "@/components/QuestionDiagram";
 import MathOptionText from "@/components/MathOptionText";
 import { awardXp, playCelebrationSound } from "@/lib/gamification";
+import { recordMistakesBatch } from "@/lib/mistakesStore";
 import {
   isValidEgyptianMobile,
   normalizeEgyptianPhone,
@@ -194,6 +195,22 @@ function ExamRunner() {
         };
 
         await saveExamAttempt(attempt);
+
+        // Automatically record wrong answers in Mistakes Notebook
+        const wrongItems = questions
+          .filter(
+            (q) =>
+              answers[q.id] !== undefined && answers[q.id] !== q.correctIndex
+          )
+          .map((q) => ({
+            questionId: q.id,
+            subject: subjectId,
+            lessonId: q.lessonId,
+            chosenOption: answers[q.id],
+            correctOption: q.correctIndex,
+          }));
+        recordMistakesBatch(wrongItems);
+
         awardXp(100 + evaluation.score * 5);
         playCelebrationSound();
         router.push(`/results/${attemptId}`);
@@ -243,6 +260,22 @@ function ExamRunner() {
     questions.length > 0
       ? Math.round(((currentIndex + 1) / questions.length) * 100)
       : 0;
+
+  const handleSkipGate = useCallback(() => {
+    setGateError("");
+    void finalizeAndSaveAttempt(studentName.trim() || "طالب مِقياس", "");
+  }, [finalizeAndSaveAttempt, studentName]);
+
+  useEffect(() => {
+    if (!showLeadGate) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handleSkipGate();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleSkipGate, showLeadGate]);
 
   const handleManualGateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -480,10 +513,19 @@ function ExamRunner() {
         ) : null}
       </div>
 
-      {/* Post-Exam Quick Save Modal */}
+      {/* Post-Exam Quick Save Modal (Optional — skippable via Skip, X, or Escape) */}
       {showLeadGate && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+          <div className="relative bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+            <button
+              type="button"
+              onClick={handleSkipGate}
+              aria-label="إغلاق وعرض النتيجة فوراً"
+              className="absolute left-4 top-4 p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
             <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4 mx-auto">
               <Sparkles className="w-7 h-7" />
             </div>
@@ -492,8 +534,9 @@ function ExamRunner() {
               عاش! خلصت القياس 🎉
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 text-center mb-5">
-              جهّزنالك ترتيبك في <strong>{governorate}</strong> وخريطة أضعف ٣
-              دروس عندك — اكتب اسمك ورقمك عشان تفتحها!
+              سجّل اسمك ورقمك عشان تحفظ نتيجتك وترتيبك في{" "}
+              <strong>{governorate}</strong> على أي جهاز — أو تخطّى وشوف
+              نتيجتك فوراً.
             </p>
 
             <form onSubmit={handleManualGateSubmit} className="space-y-3">
@@ -536,7 +579,16 @@ function ExamRunner() {
               >
                 {isSaving
                   ? "جاري حفظ نتيجتك وترتيبك..."
-                  : "افتح نتيجتي وترتيبي الآن"}
+                  : "احفظ وافتح نتيجتي الآن"}
+              </button>
+
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleSkipGate}
+                className="w-full py-2.5 rounded-xl text-xs font-extrabold text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition"
+              >
+                تخطي الآن وعرض النتيجة فوراً ←
               </button>
             </form>
           </div>

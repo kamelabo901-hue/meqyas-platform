@@ -7,6 +7,7 @@ import {
   playCorrectSound,
   playWrongSound,
 } from "@/lib/gamification";
+import BidiText from "@/components/BidiText";
 
 interface TrapItem {
   id: string;
@@ -149,7 +150,7 @@ export default function DailyTrapCard() {
       </div>
 
       <p className="text-sm sm:text-base font-black text-slate-900 leading-relaxed mb-3.5">
-        {trap.question}
+        <BidiText text={trap.question} />
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -174,7 +175,9 @@ export default function DailyTrapCard() {
               onClick={() => handlePick(idx)}
               className={`p-3 rounded-2xl border-2 border-b-4 text-right text-xs sm:text-sm font-bold flex items-center justify-between transition ${cls}`}
             >
-              <span>{opt}</span>
+              <span>
+                <BidiText text={opt} />
+              </span>
               {chosen !== null && isRight && (
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               )}
@@ -204,7 +207,9 @@ export default function DailyTrapCard() {
                 : `وقعت في الفخ! ده بالظبط اللي بنكتشفهولك في امتحان الـ ١٥ دقيقة فوق!`}
             </span>
           </p>
-          <p className="opacity-90">💡 {trap.explanation}</p>
+          <p className="opacity-90">
+            💡 <BidiText text={trap.explanation} />
+          </p>
 
           <button
             type="button"

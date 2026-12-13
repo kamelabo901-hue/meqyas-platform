@@ -85,19 +85,19 @@ export default function RewardsPage() {
     {
       target: 1,
       title: "المستوى ١: دعوة صديق واحد",
-      reward: "فتح الدرس الضعيف رقم ٢ مجاناً + جولتين زيادة في الامتحانات الذكية",
+      reward: "فتح المحطة العلاجية رقم ٢ لمادة واحدة (لمرة واحدة)",
       unlocked: refCount >= 1 || entitlements.isPremium,
     },
     {
       target: 3,
       title: "المستوى ٢: دعوة ٣ أصدقاء",
-      reward: "فتح خطة علاج الـ ٣ دروس كاملة مجاناً + فتح ٣ ملخصات وتريكات في كل مادة",
+      reward: "خصم ١٥ ج.م على الباقة الشهرية (أو فتح باب إضافي واحد للمعاينة)",
       unlocked: refCount >= 3 || entitlements.isPremium,
     },
     {
       target: 5,
       title: "المستوى ٣: دعوة ٥ أصدقاء",
-      reward: "أسبوع كامل VIP مجاناً (كل الملخصات + امتحانات غير محدودة + التقرير الشامل)",
+      reward: "خصم ٢٥ ج.م على باقة الـ ٣ شهور الكاملة VIP",
       unlocked: refCount >= 5 || entitlements.isPremium,
     },
   ];
@@ -124,7 +124,7 @@ export default function RewardsPage() {
         </div>
 
         <h1 className="text-2xl sm:text-4xl font-black mb-2">
-          شارك لينك التحدي مع صحابك.. واكسب VIP ببلاش!
+          شارك لينك التحدي مع صحابك.. واكسب مكافآت وخصومات!
         </h1>
         <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed mb-6">
           ابعت لينكك الشخصي لجروب درسك أو صحابك على الواتساب؛ كل صاحب يخلص
@@ -149,8 +149,10 @@ export default function RewardsPage() {
           </div>
           <p className="text-[11px] text-slate-300 mt-2">
             {refCount >= 5
-              ? "🎉 مبروك! وصلت لـ ٥ أصدقاء واتفتحلك أسبوع VIP كامل مجاناً!"
-              : `فاضلك ${5 - refCount} أصدقاء بس يمتحنوا من لينكك وتكسب أسبوع VIP كامل مجاناً!`}
+              ? "🎉 مبروك! وصلت لـ ٥ أصدقاء ولك خصم ٢٥ ج.م على باقة الـ ٣ شهور!"
+              : refCount >= 3
+              ? `مبروك خصم ١٥ ج.م على الشهري! فاضلك ${5 - refCount} أصدقاء لخصم ٢٥ ج.م على باقة الـ ٣ شهور.`
+              : `فاضلك ${Math.max(1, 5 - refCount)} أصدقاء للوصول لأعلى خصم (٢٥ ج.م على باقة الـ ٣ شهور)!`}
           </p>
         </div>
       </div>

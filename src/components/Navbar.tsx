@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Crown, Flame, RotateCcw, Volume2, VolumeX, Zap } from "lucide-react";
+import { BarChart3, Crown, Flame, RotateCcw, Trophy, Volume2, VolumeX, Zap } from "lucide-react";
 import {
   getCurrentStudent,
   getMyAttempts,
@@ -112,6 +112,30 @@ export default function Navbar() {
 
           {!isOnExam && !isFocusedLesson && (
             <>
+              <Link
+                href="/report"
+                className={`inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-full transition ${
+                  pathname === "/report"
+                    ? "bg-blue-600 text-white"
+                    : "text-slate-600 hover:text-slate-900 bg-slate-100"
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>تقريري</span>
+              </Link>
+
+              <Link
+                href="/contest"
+                className={`hidden sm:inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-full transition ${
+                  pathname === "/contest"
+                    ? "bg-amber-400 text-slate-950"
+                    : "text-amber-800 hover:bg-amber-100 bg-amber-50 border border-amber-200"
+                }`}
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                <span>المسابقة</span>
+              </Link>
+
               {latestAttemptId &&
                 !pathname.startsWith("/results/") &&
                 pathname !== "/" && (

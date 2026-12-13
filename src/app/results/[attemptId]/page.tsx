@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
+  BookMarked,
   BookOpen,
   Check,
   CheckCircle2,
@@ -15,6 +16,7 @@ import {
   GraduationCap,
   Image as ImageIcon,
   Lock,
+  Phone,
   Play,
   Swords,
   Trophy,
@@ -31,11 +33,19 @@ import {
   getAllQuestions,
   getAttemptById,
   getCurrentStudent,
+  getMyAttempts,
   getStudentRewardEntitlements,
+  saveCurrentStudent,
+  saveExamAttempt,
 } from "@/lib/platformStore";
+import {
+  isValidEgyptianMobile,
+  normalizeEgyptianPhone,
+} from "@/lib/phoneUtils";
 import { ExamAttempt, StudentProfile } from "@/types/platform";
 import RankShareCardModal from "@/components/RankShareCardModal";
-import MathOptionText from "@/components/MathOptionText";
+import BidiText from "@/components/BidiText";
+import StudyPlanWidget from "@/components/StudyPlanWidget";
 
 export default function ResultsDiagnosisPage() {
   const params = useParams<{ attemptId: string }>();
@@ -49,11 +59,20 @@ export default function ResultsDiagnosisPage() {
   const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [showAnswersReview, setShowAnswersReview] = useState(false);
   const [showImageCard, setShowImageCard] = useState(false);
+  const [myTestedSubjectsCount, setMyTestedSubjectsCount] = useState(1);
+  const [quickName, setQuickName] = useState("");
+  const [quickPhone, setQuickPhone] = useState("");
+  const [quickSaved, setQuickSaved] = useState(false);
+  const [quickError, setQuickError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-    setStudent(getCurrentStudent());
+    const stu = getCurrentStudent();
+    setStudent(stu);
+    if (stu?.name && stu.name !== "طالب مِقياس") setQuickName(stu.name);
     setAllAttempts(getAllAttempts());
+    const myDistinctSubjects = new Set(getMyAttempts().map((a) => a.subjectId));
+    setMyTestedSubjectsCount(Math.max(1, myDistinctSubjects.size));
     setUseBenchmark(getAdminSettings().useBenchmarkCohort);
 
     const local = getAttemptById(attemptId);
@@ -298,18 +317,22 @@ export default function ResultsDiagnosisPage() {
           </div>
           <div className="text-left">
             <p className="text-[11px] text-slate-400 font-bold">
-              نسبتك الفعلية في {subjectMeta?.name}
+              نسبة إتقان {subjectMeta?.name} وهدف التحسن
             </p>
             <p className="text-lg font-black text-emerald-400">
-              {forecast.currentProjectedPercent}%
-              <span className="text-xs font-bold text-slate-400 mr-1.5">
-                (هدفك بعد العلاج: {forecast.potentialProjectedPercent}%)
-              </span>
+              {forecast.currentProjectedPercent}% ⬅{" "}
+              {forecast.potentialProjectedPercent}%
             </p>
-            <p className="text-[11px] text-amber-300 font-bold flex items-center justify-end gap-1">
-              <GraduationCap className="w-3.5 h-3.5" />
-              <span>مؤشر أولي: {forecast.currentCollege}</span>
-            </p>
+            {myTestedSubjectsCount >= 3 ? (
+              <p className="text-[11px] text-amber-300 font-bold flex items-center justify-end gap-1">
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span>مؤشر أولي: {forecast.currentCollege}</span>
+              </p>
+            ) : (
+              <p className="text-[11px] text-slate-400 font-semibold">
+                امتحن ٣ مواد على الأقل عشان يظهرلك مؤشر المجموع الاسترشادي
+              </p>
+            )}
           </div>
         </div>
 
@@ -318,6 +341,86 @@ export default function ResultsDiagnosisPage() {
           عشان تقفّل نقط ضعفك!
         </p>
       </div>
+
+      {/* Optional Phone-Save Card if Student Skipped the Modal */}
+      {(!student?.phone || quickSaved) && (
+        <div className="rounded-3xl bg-white border-2 border-emerald-200 p-4 sm:p-5 shadow-sm space-y-3">
+          {quickSaved ? (
+            <p className="text-xs sm:text-sm font-black text-emerald-700 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>تم حفظ نتيجتك وتقدمك برقم موبايلك — تقدر تسترجعه من أي جهاز!</span>
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center gap-2">
+                <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
+                <p className="text-xs sm:text-sm font-black text-slate-900">
+                  عايز تحفظ نتيجتك وتقدمك وتسترجعه من أي جهاز؟ (اختياري)
+                </p>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!isValidEgyptianMobile(quickPhone)) {
+                    setQuickError("اكتب رقم موبايل مصري صحيح (١١ رقم يبدأ بـ 01).");
+                    return;
+                  }
+                  setQuickError("");
+                  const cleanPhone = normalizeEgyptianPhone(quickPhone);
+                  const cur = getCurrentStudent();
+                  const updated: StudentProfile = {
+                    id: cur?.id || attempt.studentId || `stu-${Date.now()}`,
+                    name: quickName.trim() || cur?.name || attempt.studentName,
+                    email: cur?.email || `${attempt.id}@meqyas.local`,
+                    phone: cleanPhone,
+                    governorate: cur?.governorate || attempt.governorate,
+                    stream: cur?.stream || attempt.stream,
+                    isPremium: cur?.isPremium || false,
+                    referralCode:
+                      cur?.referralCode ||
+                      generateReferralCode(cur?.id || attempt.id),
+                    createdAt: cur?.createdAt || new Date().toISOString(),
+                  };
+                  saveCurrentStudent(updated);
+                  setStudent(updated);
+                  await saveExamAttempt({
+                    ...attempt,
+                    studentId: updated.id,
+                    studentName: updated.name,
+                  });
+                  setQuickSaved(true);
+                }}
+                className="flex flex-col sm:flex-row gap-2"
+              >
+                <input
+                  type="text"
+                  placeholder="اسمك الأول"
+                  value={quickName}
+                  onChange={(e) => setQuickName(e.target.value)}
+                  className="sm:w-1/3 rounded-xl border-2 border-slate-200 px-3 py-2 text-xs font-bold focus:border-emerald-500 focus:outline-none"
+                />
+                <input
+                  type="tel"
+                  dir="ltr"
+                  placeholder="01012345678"
+                  value={quickPhone}
+                  onChange={(e) => setQuickPhone(e.target.value)}
+                  className="flex-1 rounded-xl border-2 border-slate-200 px-3 py-2 text-right text-xs font-bold focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shrink-0 transition"
+                >
+                  حفظ تقدمي
+                </button>
+              </form>
+              {quickError && (
+                <p className="text-[11px] font-bold text-rose-600">{quickError}</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {/* 2. THE DUOLINGO WINDING 3-STATION PATH */}
       <div className="pt-2">
@@ -430,12 +533,21 @@ export default function ResultsDiagnosisPage() {
                         <Crown className="w-3.5 h-3.5 text-amber-400" />
                         <span>اشترك VIP (٤٩ ج/شهر) وافتح كل المحطات والأبواب</span>
                       </Link>
-                      <Link
-                        href="/rewards"
-                        className="block text-center text-[11px] font-bold text-indigo-600 hover:underline"
-                      >
-                        أو افتحها مجاناً بدعوة {idx === 1 ? "صديق واحد" : "٣ صحاب"} 🎁
-                      </Link>
+                      {idx === 1 ? (
+                        <Link
+                          href="/rewards"
+                          className="block text-center text-[11px] font-bold text-indigo-600 hover:underline"
+                        >
+                          أو افتح المحطة ٢ لمادة واحدة بدعوة صديق 🎁
+                        </Link>
+                      ) : (
+                        <Link
+                          href="/rewards"
+                          className="block text-center text-[11px] font-bold text-indigo-600 hover:underline"
+                        >
+                          ادعُ ٣ صحاب لخصم ١٥ ج على الاشتراك 🎁
+                        </Link>
+                      )}
                     </div>
                   )}
                 </div>
@@ -482,6 +594,46 @@ export default function ResultsDiagnosisPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* 2.2 7-Day Flexible Rescue Study Plan */}
+      <StudyPlanWidget focusAttemptId={attempt.id} />
+
+      {/* 2.3 Mistakes Notebook + Monthly Contest Quick Links */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Link
+          href={`/mistakes?subject=${attempt.subjectId}`}
+          className="rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 p-4 flex items-center justify-between gap-2 transition"
+        >
+          <div className="flex items-center gap-2.5">
+            <BookMarked className="w-5 h-5 text-rose-600 shrink-0" />
+            <div>
+              <p className="text-xs font-black text-rose-950">دفتر أخطائي</p>
+              <p className="text-[11px] font-bold text-rose-700">
+                أخطاؤك اتحفظت تلقائياً — اتدرّب عليها
+              </p>
+            </div>
+          </div>
+          <ArrowLeft className="w-4 h-4 text-rose-600 shrink-0" />
+        </Link>
+
+        <Link
+          href="/contest"
+          className="rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 p-4 flex items-center justify-between gap-2 transition"
+        >
+          <div className="flex items-center gap-2.5">
+            <Trophy className="w-5 h-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="text-xs font-black text-amber-950">
+                تحدي مِقياس الكبير 🏆
+              </p>
+              <p className="text-[11px] font-bold text-amber-800">
+                جوائز كاش وVIP — احجز مكانك مجاناً
+              </p>
+            </div>
+          </div>
+          <ArrowLeft className="w-4 h-4 text-amber-700 shrink-0" />
+        </Link>
       </div>
 
       {/* 2.5 Compact Governorate Top-3 Podium (Social Competition) */}
@@ -603,42 +755,76 @@ export default function ResultsDiagnosisPage() {
 
           {showAnswersReview && (
             <div className="divide-y divide-slate-100 border-t border-slate-100">
-              {subjectQuestions.map((q, idx) => {
-                const studentAns = attempt.answers[q.id];
-                const isCorrect = studentAns === q.correctIndex;
+              {(() => {
+                // Prioritize wrong answers first so the 5 free explanations give maximum learning value!
+                const ordered = [...subjectQuestions].sort((a, b) => {
+                  const aWrong = attempt.answers[a.id] !== a.correctIndex ? 0 : 1;
+                  const bWrong = attempt.answers[b.id] !== b.correctIndex ? 0 : 1;
+                  return aWrong - bWrong;
+                });
+                const freeLimit = isPremium ? ordered.length : 5;
+                const lockedRest = Math.max(0, ordered.length - freeLimit);
+
                 return (
-                  <div key={q.id} className="p-4">
-                    <div className="flex items-start gap-2 mb-1.5">
-                      {isCorrect ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                      )}
-                      <p className="font-bold text-xs text-slate-900">
-                        {idx + 1}. <MathOptionText text={q.text} />
-                      </p>
-                    </div>
-                    <div className="mr-6 space-y-1 text-[11px]">
-                      {!isCorrect && (
-                        <p className="text-rose-600 font-bold">
-                          إجابتك:{" "}
-                          {studentAns !== undefined ? (
-                            <MathOptionText text={q.options[studentAns]} />
-                          ) : (
-                            "لم تُجب"
-                          )}
+                  <>
+                    {ordered.slice(0, freeLimit).map((q, idx) => {
+                      const studentAns = attempt.answers[q.id];
+                      const isCorrect = studentAns === q.correctIndex;
+                      return (
+                        <div key={q.id} className="p-4">
+                          <div className="flex items-start gap-2 mb-1.5">
+                            {isCorrect ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            ) : (
+                              <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                            )}
+                            <p className="font-bold text-xs text-slate-900">
+                              {idx + 1}. <BidiText text={q.text} />
+                            </p>
+                          </div>
+                          <div className="mr-6 space-y-1 text-[11px]">
+                            {!isCorrect && (
+                              <p className="text-rose-600 font-bold">
+                                إجابتك:{" "}
+                                {studentAns !== undefined ? (
+                                  <BidiText text={q.options[studentAns]} />
+                                ) : (
+                                  "لم تُجب"
+                                )}
+                              </p>
+                            )}
+                            <p className="text-emerald-700 font-extrabold">
+                              الصح: <BidiText text={q.options[q.correctIndex]} />
+                            </p>
+                            <p className="text-slate-600 bg-slate-50 p-2 rounded-lg">
+                              💡 <BidiText text={q.explanation} />
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {lockedRest > 0 && (
+                      <div className="p-5 bg-slate-50 text-center space-y-2.5">
+                        <Lock className="w-5 h-5 text-amber-600 mx-auto" />
+                        <p className="text-xs font-black text-slate-900">
+                          متبقي {lockedRest} تفسير مقفول في هذا الاختبار
                         </p>
-                      )}
-                      <p className="text-emerald-700 font-extrabold">
-                        الصح: <MathOptionText text={q.options[q.correctIndex]} />
-                      </p>
-                      <p className="text-slate-600 bg-slate-50 p-2 rounded-lg">
-                        💡 <MathOptionText text={q.explanation} />
-                      </p>
-                    </div>
-                  </div>
+                        <p className="text-[11px] font-semibold text-slate-500">
+                          المجاني يفتحلك أول ٥ تفسيرات (بأولوية لأسئلتك الغلط). افتح كل التفسيرات وبنك الأسئلة الكامل باشتراك VIP.
+                        </p>
+                        <Link
+                          href="/subscribe?reason=explanations"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-blue-700 text-white font-black text-xs transition"
+                        >
+                          <Crown className="w-3.5 h-3.5 text-amber-400" />
+                          <span>فتح كل التفسيرات الآن (٤٩ ج/شهر)</span>
+                        </Link>
+                      </div>
+                    )}
+                  </>
                 );
-              })}
+              })()}
             </div>
           )}
         </div>

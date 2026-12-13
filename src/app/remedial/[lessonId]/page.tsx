@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import {
   getAllLessons,
+  getAllQuestions,
   getAttemptById,
   getCurrentStudent,
   getRemedialQuestionsForLesson,
@@ -27,7 +28,7 @@ import {
 } from "@/lib/platformStore";
 import { Lesson, Question } from "@/types/platform";
 import QuestionDiagram from "@/components/QuestionDiagram";
-import MathOptionText from "@/components/MathOptionText";
+import BidiText from "@/components/BidiText";
 import {
   awardXp,
   getStudentRankTitle,
@@ -35,6 +36,7 @@ import {
   playCorrectSound,
   playWrongSound,
 } from "@/lib/gamification";
+import { recordMistakesBatch } from "@/lib/mistakesStore";
 
 function formatSeconds(sec: number) {
   const m = Math.floor(sec / 60);
@@ -77,13 +79,19 @@ function RemedialContent() {
     const found = getAllLessons().find((l) => l.id === lessonId) || null;
     setLesson(found);
     const allRemedial = getRemedialQuestionsForLesson(lessonId);
-    // Use 1 question as an instant step-by-step Worked Example before the quiz, and the rest for the quiz!
-    if (allRemedial.length >= 4) {
+    const lessonDiagnostic = getAllQuestions().filter(
+      (q) => q.lessonId === lessonId && q.phase === "diagnostic"
+    );
+    // Keep 5 full remedial questions in the quiz whenever >= 5 exist in the lesson bank!
+    if (allRemedial.length >= 6) {
       setWorkedExample(allRemedial[0]);
       setQuestions(allRemedial.slice(1, 6));
+    } else if (allRemedial.length === 5) {
+      setWorkedExample(lessonDiagnostic[0] || allRemedial[0]);
+      setQuestions(allRemedial);
     } else {
-      setWorkedExample(allRemedial[0] || null);
-      setQuestions(allRemedial.slice(0, 5));
+      setWorkedExample(lessonDiagnostic[0] || allRemedial[0] || null);
+      setQuestions(allRemedial);
     }
     setShowShortVideo(false);
     setPhetLoaded(false);
@@ -129,6 +137,17 @@ function RemedialContent() {
     } else {
       playWrongSound();
       setComboStreak(0);
+      if (lesson) {
+        recordMistakesBatch([
+          {
+            questionId: currentQ.id,
+            subject: lesson.subjectId,
+            lessonId: lesson.id,
+            chosenOption: optIdx,
+            correctOption: currentQ.correctIndex,
+          },
+        ]);
+      }
     }
   };
 
@@ -241,7 +260,7 @@ function RemedialContent() {
                     📘 القاعدة بالخلاصة ({card.title}):
                   </p>
                   <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
-                    {card.rule}
+                    <BidiText text={card.rule} />
                   </p>
                 </div>
 
@@ -251,7 +270,7 @@ function RemedialContent() {
                     <span>أشهر فخ في امتحان الوزارة:</span>
                   </p>
                   <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
-                    {card.examTrap}
+                    <BidiText text={card.examTrap} />
                   </p>
                 </div>
 
@@ -261,7 +280,7 @@ function RemedialContent() {
                     <span>الزتونة (مفتاح الحل في ١٠ ثواني):</span>
                   </p>
                   <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
-                    {card.quickKey}
+                    <BidiText text={card.quickKey} />
                   </p>
                 </div>
               </div>
@@ -274,18 +293,18 @@ function RemedialContent() {
                   ✍️ مثال محلول خطوة بخطوة
                 </span>
                 <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-relaxed">
-                  <MathOptionText text={workedExample.text} />
+                  <BidiText text={workedExample.text} />
                 </p>
                 <QuestionDiagram type={workedExample.diagram} />
                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
                   <p className="font-black text-emerald-800">
                     ✓ الإجابة الصحيحة:{" "}
-                    <MathOptionText
+                    <BidiText
                       text={workedExample.options[workedExample.correctIndex]}
                     />
                   </p>
                   <p className="font-bold text-slate-700 leading-relaxed">
-                    💡 طريقة الحل: <MathOptionText text={workedExample.explanation} />
+                    💡 طريقة الحل: <BidiText text={workedExample.explanation} />
                   </p>
                 </div>
               </div>
@@ -536,15 +555,15 @@ function RemedialContent() {
               <div className="space-y-3">
                 <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200 text-center">
                   <p className="text-base font-black text-slate-900">
-                    «{lesson.arabicLab.sentence}»
+                    «<BidiText text={lesson.arabicLab.sentence} />»
                   </p>
                   <span className="inline-block mt-2 text-xs font-extrabold bg-amber-200 text-amber-950 px-3 py-0.5 rounded-full">
-                    ({lesson.arabicLab.targetWord})
+                    (<BidiText text={lesson.arabicLab.targetWord} />)
                   </span>
                 </div>
 
                 <p className="font-extrabold text-sm text-slate-800">
-                  {lesson.arabicLab.question}
+                  <BidiText text={lesson.arabicLab.question} />
                 </p>
 
                 <div className="space-y-2.5">
@@ -566,7 +585,7 @@ function RemedialContent() {
                             : "border-slate-100 opacity-50"
                         }`}
                       >
-                        {opt}
+                        <BidiText text={opt} />
                       </button>
                     );
                   })}
@@ -574,7 +593,7 @@ function RemedialContent() {
 
                 {labChoice !== null && (
                   <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-950 leading-relaxed">
-                    💡 {lesson.arabicLab.hint}
+                    💡 <BidiText text={lesson.arabicLab.hint} />
                   </div>
                 )}
               </div>
@@ -609,7 +628,7 @@ function RemedialContent() {
             </div>
 
             <h2 className="text-lg font-black text-slate-900 leading-relaxed mb-3">
-              <MathOptionText text={currentQ.text} />
+              <BidiText text={currentQ.text} />
             </h2>
 
             <QuestionDiagram type={currentQ.diagram} />
@@ -638,7 +657,7 @@ function RemedialContent() {
                     className={`w-full text-right p-4 rounded-2xl border-2 border-b-4 font-bold text-sm sm:text-base flex items-center justify-between transition ${cls}`}
                   >
                     <span>
-                      <MathOptionText text={opt} />
+                      <BidiText text={opt} />
                     </span>
                     {chosenOpt !== null && isCorrect && (
                       <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
@@ -673,7 +692,7 @@ function RemedialContent() {
                   : "خلي بالك من الفخ! 💡"}
               </p>
               <p className="text-xs font-bold text-slate-700 leading-relaxed mb-4">
-                <MathOptionText text={currentQ.explanation} />
+                <BidiText text={currentQ.explanation} />
               </p>
               <button
                 type="button"
@@ -752,7 +771,7 @@ function RemedialContent() {
                   className="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5"
                 >
                   <Gift className="w-4 h-4 text-amber-300" />
-                  <span>أو افتح المحطة ٢ مجاناً بدعوة صديق واحد</span>
+                  <span>أو افتح المحطة ٢ لمادة واحدة بدعوة صديق</span>
                 </Link>
               </div>
             )}

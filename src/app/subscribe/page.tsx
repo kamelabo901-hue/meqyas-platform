@@ -19,16 +19,17 @@ import {
   Smartphone,
   Sparkles,
 } from "lucide-react";
-import { BASE_LESSONS, BASE_QUESTIONS } from "@/data/curriculumIndex";
-import { EGYPT_GOVERNORATES } from "@/data/egyptGovernorates";
 import {
   AdminSettings,
   getAdminSettings,
+  getAllLessons,
+  getAllQuestions,
   getCurrentStudent,
   saveCurrentStudent,
   submitPaymentRequest,
   syncWithCloudServer,
 } from "@/lib/platformStore";
+import { EGYPT_GOVERNORATES } from "@/data/egyptGovernorates";
 import {
   isValidEgyptianMobile,
   normalizeEgyptianPhone,
@@ -103,8 +104,8 @@ function SubscribeFlow() {
     threeMonthsSeparate - settings.termPriceEgp
   );
 
-  const totalBankQuestions = BASE_QUESTIONS.length;
-  const totalBankLessons = BASE_LESSONS.length;
+  const totalBankQuestions = getAllQuestions().length;
+  const totalBankLessons = getAllLessons().length;
 
   const handleCopyDestination = async () => {
     await navigator.clipboard.writeText(destinationValue);
@@ -217,6 +218,14 @@ function SubscribeFlow() {
         <h1 className="text-2xl sm:text-4xl font-black text-slate-900 mt-3 mb-2">
           {reason === "chapter"
             ? "افتح امتحانات كل باب لوحده لكل مواد شعبتك"
+            : reason === "plan"
+            ? "افتح خطة إنقاذ الـ ٧ أيام كاملة وادمج كل موادك"
+            : reason === "mistakes"
+            ? "افتح دفتر أخطائك بالكامل واتدرّب بلا حدود"
+            : reason === "explanations"
+            ? "افتح كل تفسيرات الإجابات وبنك الأسئلة الكامل"
+            : reason === "contest"
+            ? "فعّل اشتراكك VIP وشارك في مسابقة مِقياس"
             : "اشترك في «مِقياس» بسعر واضح وبدون أي مبالغة"}
         </h1>
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
@@ -369,6 +378,64 @@ function SubscribeFlow() {
             </li>
           </ul>
         </button>
+      </div>
+
+      {/* Concise Free vs VIP Comparison Table */}
+      <div className="bg-white rounded-3xl border-2 border-slate-200 overflow-hidden shadow-sm">
+        <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="text-sm font-black text-slate-900">
+            مقارنة سريعة: الحساب المجاني مقابل VIP
+          </h2>
+          <Link
+            href="/terms"
+            className="text-[11px] font-extrabold text-blue-700 hover:underline"
+          >
+            شروط الاستخدام ↗
+          </Link>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-right text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 bg-white text-slate-500">
+                <th className="py-2.5 px-4 font-black">الميزة</th>
+                <th className="py-2.5 px-4 font-black">المجاني</th>
+                <th className="py-2.5 px-4 font-black text-blue-700">VIP (٤٩ ج/شهر)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 font-bold text-slate-700">
+              <tr>
+                <td className="py-2.5 px-4">القياس الشامل (٢٠ سؤال)</td>
+                <td className="py-2.5 px-4">متاح للـ ٦ مواد</td>
+                <td className="py-2.5 px-4 text-emerald-700">غير محدود بأسئلة متجددة</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-4">امتحان متخصص على كل باب</td>
+                <td className="py-2.5 px-4">الباب ١ معاينة فقط</td>
+                <td className="py-2.5 px-4 text-emerald-700">كل الأبواب في الـ ٦ مواد</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-4">تفسيرات أسئلة الامتحان</td>
+                <td className="py-2.5 px-4">أول ٥ أسئلة فقط</td>
+                <td className="py-2.5 px-4 text-emerald-700">كل التفسيرات مفتوحة</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-4">خطة إنقاذ ٧ أيام</td>
+                <td className="py-2.5 px-4">اليوم ١ و ٢ (مادة واحدة)</td>
+                <td className="py-2.5 px-4 text-emerald-700">الأيام ١ إلى ٧ + دمج كل المواد</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-4">دفتر أخطائي والتدريب عليها</td>
+                <td className="py-2.5 px-4">أول ٥ أخطاء فقط</td>
+                <td className="py-2.5 px-4 text-emerald-700">غير محدود + إتقان كامل</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-4">المحطات العلاجية والملخصات</td>
+                <td className="py-2.5 px-4">المحطة ١ + عينتين ملخص</td>
+                <td className="py-2.5 px-4 text-emerald-700">كل المحطات والـ {totalBankLessons} درس</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Zero-Fee Vodafone Cash / InstaPay Form */}
