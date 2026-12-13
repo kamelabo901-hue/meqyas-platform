@@ -38,8 +38,8 @@ const DEFAULT_SETTINGS: AdminSettings = {
   instapayAddress:
     "https://ipn.eg/S/mohamed.mohamed667940/instapay/5BHoCN",
   supportWhatsapp: "01033667940",
-  monthlyPriceEgp: 75,
-  termPriceEgp: 199,
+  monthlyPriceEgp: 49,
+  termPriceEgp: 129,
   useBenchmarkCohort: true,
 };
 
@@ -62,6 +62,12 @@ function sanitizeClientSettings(raw?: Partial<AdminSettings> | null): AdminSetti
   }
   if (!merged.supportWhatsapp || merged.supportWhatsapp === "01000000000") {
     merged.supportWhatsapp = DEFAULT_SETTINGS.supportWhatsapp;
+  }
+  if (merged.monthlyPriceEgp === 75) {
+    merged.monthlyPriceEgp = DEFAULT_SETTINGS.monthlyPriceEgp;
+  }
+  if (merged.termPriceEgp === 199) {
+    merged.termPriceEgp = DEFAULT_SETTINGS.termPriceEgp;
   }
   return merged;
 }
@@ -124,15 +130,10 @@ export function getStudentRewardEntitlements(student: StudentProfile | null) {
   return {
     isPremium,
     referrals,
-    unlockedWeakLessonsCount: isPremium
-      ? 3
-      : referrals >= 3
-      ? 3
-      : referrals >= 1
-      ? 2
-      : 1,
-    freePracticeRoundsLimit: isPremium ? 9999 : referrals >= 1 ? 3 : 1,
-    unlockedSummariesPerSubject: isPremium ? 999 : referrals >= 3 ? 3 : 1,
+    // 1 friend unlocks Station 2 as a taste; Station 3 + Chapter Deep-Dive Exams stay exclusive VIP value!
+    unlockedWeakLessonsCount: isPremium ? 3 : referrals >= 1 ? 2 : 1,
+    freePracticeRoundsLimit: isPremium ? 9999 : referrals >= 1 ? 2 : 1,
+    unlockedSummariesPerSubject: isPremium ? 999 : 2,
     earnedSevenDayVip: referrals >= 5,
   };
 }
@@ -397,12 +398,17 @@ export function getQuestionsForDuel(
   return getDiagnosticQuestionsForSubject(subjectId, "full");
 }
 
-export async function recoverAccountByPhone(phone: string): Promise<{
+export async function recoverAccountByPhone(
+  phone: string,
+  pin?: string
+): Promise<{
   ok: boolean;
+  requiresPin?: boolean;
   student?: StudentProfile;
 }> {
   if (typeof window === "undefined") return { ok: false };
   const cleanPhone = normalizeEgyptianPhone(phone) || phone.trim();
+  const pinQs = pin?.trim() ? `&pin=${encodeURIComponent(pin.trim())}` : "";
   // Fast local check first if same device
   const localStu = getCurrentStudent();
   if (
@@ -410,17 +416,21 @@ export async function recoverAccountByPhone(phone: string): Promise<{
     cleanPhone &&
     normalizeEgyptianPhone(localStu.phone) === cleanPhone
   ) {
-    // Still try cloud sync to merge any VIP status or other-device attempts
+    if (localStu.pin && localStu.pin !== (pin?.trim() || "")) {
+      return { ok: false, requiresPin: true };
+    }
     try {
       const res = await fetch(
-        `/api/public/sync?recoverPhone=${encodeURIComponent(cleanPhone)}`,
+        `/api/public/sync?recoverPhone=${encodeURIComponent(cleanPhone)}${pinQs}`,
         { cache: "no-store" }
       );
       if (res.ok) {
         const data = (await res.json()) as {
           student: StudentProfile | null;
           attempts: ExamAttempt[];
+          requiresPin?: boolean;
         };
+        if (data.requiresPin) return { ok: false, requiresPin: true };
         if (data.student) {
           saveCurrentStudent({
             ...localStu,
@@ -437,14 +447,16 @@ export async function recoverAccountByPhone(phone: string): Promise<{
 
   try {
     const res = await fetch(
-      `/api/public/sync?recoverPhone=${encodeURIComponent(cleanPhone)}`,
+      `/api/public/sync?recoverPhone=${encodeURIComponent(cleanPhone)}${pinQs}`,
       { cache: "no-store" }
     );
     if (!res.ok) return { ok: false };
     const data = (await res.json()) as {
       student: StudentProfile | null;
       attempts: ExamAttempt[];
+      requiresPin?: boolean;
     };
+    if (data.requiresPin) return { ok: false, requiresPin: true };
     if (!data.student) return { ok: false };
 
     const stu: StudentProfile = {
@@ -577,6 +589,45 @@ export function getDiagnosticQuestionsForSubject(
   }
 
   return picked.slice(0, 20);
+}
+
+export function getSubjectChapters(
+  subjectId: SubjectId
+): Array<{ chapterTitle: string; lessonCount: number; questionCount: number }> {
+  const lessons = getAllLessons(subjectId);
+  const questions = getAllQuestions(subjectId);
+  const map = new Map<
+    string,
+    { chapterTitle: string; lessonIds: Set<string> }
+  >();
+  for (const l of lessons) {
+    const entry = map.get(l.chapterTitle) || {
+      chapterTitle: l.chapterTitle,
+      lessonIds: new Set<string>(),
+    };
+    entry.lessonIds.add(l.id);
+    map.set(l.chapterTitle, entry);
+  }
+  return Array.from(map.values()).map((entry) => ({
+    chapterTitle: entry.chapterTitle,
+    lessonCount: entry.lessonIds.size,
+    questionCount: questions.filter((q) => entry.lessonIds.has(q.lessonId))
+      .length,
+  }));
+}
+
+export function getQuestionsForChapter(
+  subjectId: SubjectId,
+  chapterTitle: string
+): Question[] {
+  const lessons = getAllLessons(subjectId).filter(
+    (l) => l.chapterTitle === chapterTitle
+  );
+  const lessonIds = new Set(lessons.map((l) => l.id));
+  const pool = getAllQuestions(subjectId).filter((q) =>
+    lessonIds.has(q.lessonId)
+  );
+  return shuffleQuestions(pool).slice(0, 20);
 }
 
 export function getRemedialQuestionsForLesson(lessonId: string): Question[] {

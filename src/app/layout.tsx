@@ -52,7 +52,7 @@ export default function RootLayout({
         <footer className="py-6 px-4 border-t border-slate-200/80 bg-white/70 text-center text-xs text-slate-500">
           <div className="max-w-xl mx-auto space-y-2">
             <p className="font-extrabold text-slate-700">
-              مِقياس ٣ ثانوي — منصة تشخيص وعلاج نقاط الضعف من واقع امتحانات الوزارة الرسمية
+              مِقياس ٣ ثانوي (دفعة ٢٠٢٧) — بإدارة م. محمد كامل
             </p>
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 font-bold">
               <a
@@ -65,12 +65,19 @@ export default function RootLayout({
               </a>
               <span className="text-slate-300">•</span>
               <a
+                href="/terms"
+                className="text-slate-600 hover:text-blue-700 hover:underline"
+              >
+                سياسة الاسترداد والخصوصية
+              </a>
+              <span className="text-slate-300">•</span>
+              <a
                 href="https://www.facebook.com/share/1CXRWAAxHg/"
                 target="_blank"
                 rel="noreferrer"
                 className="text-blue-700 hover:underline"
               >
-                صفحة «مِقياس» الرسمية على فيسبوك ↗
+                صفحة «مِقياس» على فيسبوك ↗
               </a>
             </div>
           </div>

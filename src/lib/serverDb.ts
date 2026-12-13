@@ -26,8 +26,8 @@ export const DEFAULT_SERVER_SETTINGS: ServerSettings = {
   instapayAddress:
     "https://ipn.eg/S/mohamed.mohamed667940/instapay/5BHoCN",
   supportWhatsapp: "01033667940",
-  monthlyPriceEgp: 75,
-  termPriceEgp: 199,
+  monthlyPriceEgp: 49,
+  termPriceEgp: 129,
   useBenchmarkCohort: true,
 };
 
@@ -52,6 +52,12 @@ export function sanitizeServerSettings(
   }
   if (!merged.supportWhatsapp || merged.supportWhatsapp === "01000000000") {
     merged.supportWhatsapp = DEFAULT_SERVER_SETTINGS.supportWhatsapp;
+  }
+  if (merged.monthlyPriceEgp === 75) {
+    merged.monthlyPriceEgp = DEFAULT_SERVER_SETTINGS.monthlyPriceEgp;
+  }
+  if (merged.termPriceEgp === 199) {
+    merged.termPriceEgp = DEFAULT_SERVER_SETTINGS.termPriceEgp;
   }
   return merged;
 }
@@ -605,11 +611,16 @@ export async function dbGetStudentReferralStats(
   };
 }
 
-export async function dbRecoverStudentByPhone(rawPhone: string): Promise<{
+export async function dbRecoverStudentByPhone(
+  rawPhone: string,
+  pin?: string
+): Promise<{
   student: StudentProfile | null;
   attempts: ExamAttempt[];
+  requiresPin?: boolean;
 }> {
   const clean = normalizeEgyptianPhone(rawPhone) || rawPhone.trim();
+  const cleanPin = pin?.trim() || "";
   if (!clean) return { student: null, attempts: [] };
 
   const sb = getSupabaseAdmin();
@@ -699,6 +710,11 @@ export async function dbRecoverStudentByPhone(rawPhone: string): Promise<{
   );
   if (!stu && !approvedPay) {
     return { student: null, attempts: [] };
+  }
+
+  // If the account has a 4-digit PIN set, verify it before returning profile & VIP access!
+  if (stu?.pin && stu.pin !== cleanPin) {
+    return { student: null, attempts: [], requiresPin: true };
   }
 
   const student: StudentProfile = stu

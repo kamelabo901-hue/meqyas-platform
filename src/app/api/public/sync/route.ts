@@ -36,7 +36,8 @@ export async function GET(req: Request) {
 
   const recoverPhone = searchParams.get("recoverPhone") || "";
   if (recoverPhone) {
-    const recovered = await dbRecoverStudentByPhone(recoverPhone);
+    const pin = searchParams.get("pin") || "";
+    const recovered = await dbRecoverStudentByPhone(recoverPhone, pin);
     return NextResponse.json(recovered);
   }
 

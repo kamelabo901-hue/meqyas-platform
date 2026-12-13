@@ -161,10 +161,9 @@ function RemedialContent() {
             remedialTotal: questions.length,
           };
         });
-        const bonus = finalScore >= Math.ceil(questions.length * 0.6) ? 2 : 1;
+        // Keep original diagnostic score 100% honest (no artificial bonus inflation!)
         saveExamAttempt({
           ...attempt,
-          score: Math.min(attempt.total, attempt.score + bonus),
           lessonBreakdown: updatedBreakdown,
         });
       }
@@ -275,7 +274,7 @@ function RemedialContent() {
                   ✍️ مثال محلول خطوة بخطوة
                 </span>
                 <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-relaxed">
-                  {workedExample.text}
+                  <MathOptionText text={workedExample.text} />
                 </p>
                 <QuestionDiagram type={workedExample.diagram} />
                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
@@ -286,7 +285,7 @@ function RemedialContent() {
                     />
                   </p>
                   <p className="font-bold text-slate-700 leading-relaxed">
-                    💡 طريقة الحل: {workedExample.explanation}
+                    💡 طريقة الحل: <MathOptionText text={workedExample.explanation} />
                   </p>
                 </div>
               </div>
@@ -610,7 +609,7 @@ function RemedialContent() {
             </div>
 
             <h2 className="text-lg font-black text-slate-900 leading-relaxed mb-3">
-              {currentQ.text}
+              <MathOptionText text={currentQ.text} />
             </h2>
 
             <QuestionDiagram type={currentQ.diagram} />
@@ -674,7 +673,7 @@ function RemedialContent() {
                   : "خلي بالك من الفخ! 💡"}
               </p>
               <p className="text-xs font-bold text-slate-700 leading-relaxed mb-4">
-                {currentQ.explanation}
+                <MathOptionText text={currentQ.explanation} />
               </p>
               <button
                 type="button"
@@ -704,7 +703,7 @@ function RemedialContent() {
               قفّلت المحطة بنجاح! 🎉
             </h2>
             <p className="text-base font-extrabold text-emerald-600 mt-1">
-              جبت {correctCount} من {questions.length} ومستواك وترتيبك ارتفعوا!
+              جبت {correctCount} من {questions.length} — دلوقتي تقدر تعيد القياس وتقيس تطورك الفعلي!
             </p>
             <div className="mt-3 flex items-center justify-center gap-2">
               <span className="text-xs font-black bg-amber-100 text-amber-900 px-3 py-1 rounded-full">
@@ -720,10 +719,10 @@ function RemedialContent() {
             <p className="text-sm leading-relaxed font-bold text-slate-200">
               شوفت في ١٠ دقايق بس الدرس بقى سهل إزاي؟{" "}
               <strong className="text-amber-300">
-                لو اشتركت معانا دلوقتي (بـ ٧٥ ج.م — أقل من تمن حصة درس واحد!)
+                اشتراك «مِقياس» (٤٩ ج.م شهرياً فقط — بضمان استرداد ١٠٠٪ خلال ٤٨ ساعة)
               </strong>{" "}
-              هنكمل معاك المحطة التانية والتالتة ونفتحلك كل المذكرات والامتحانات
-              لحد ما تلحق كليتك!
+              بيفتحلك امتحانات متخصصة على كل باب لوحده + المحطة التانية والتالتة
+              + ملخصات التريكات لكل مواد شعبتك!
             </p>
 
             {isPremium ? (

@@ -27,7 +27,9 @@ import {
   getCurrentStudent,
   getDiagnosticQuestionsForSubject,
   getIncomingReferralCode,
+  getQuestionsForChapter,
   getQuestionsForDuel,
+  getSubjectChapters,
   saveCurrentStudent,
   saveExamAttempt,
 } from "@/lib/platformStore";
@@ -55,6 +57,7 @@ function ExamRunner() {
   const governorate = searchParams.get("gov") || "القاهرة";
   const stream = (searchParams.get("stream") || "science_bio") as StreamType;
   const scope = (searchParams.get("scope") || "full") as ExamScope;
+  const chapterParam = searchParams.get("chapter") || "";
   const duelParamId = searchParams.get("duel") || "";
 
   const subjectMeta = getSubjectMeta(subjectId);
@@ -96,6 +99,23 @@ function ExamRunner() {
           setQuestions(getDiagnosticQuestionsForSubject(subjectId, scope));
         }
       });
+    } else if (chapterParam) {
+      const chapters = getSubjectChapters(subjectId);
+      const chIdx = chapters.findIndex((c) => c.chapterTitle === chapterParam);
+      if (!existing?.isPremium && chIdx > 0) {
+        setRetakeGuard({
+          blocked: true,
+          reason: "upgrade_vip",
+        });
+        return;
+      }
+      setRetakeGuard({ blocked: false });
+      const chQs = getQuestionsForChapter(subjectId, chapterParam);
+      setQuestions(
+        chQs.length > 0
+          ? chQs
+          : getDiagnosticQuestionsForSubject(subjectId, scope)
+      );
     } else {
       const eligibility = checkSubjectRetakeEligibility(subjectId);
       if (!eligibility.allowed) {
@@ -113,7 +133,7 @@ function ExamRunner() {
     return () => {
       if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
     };
-  }, [duelParamId, scope, subjectId]);
+  }, [chapterParam, duelParamId, scope, subjectId]);
 
   const finalizeAndSaveAttempt = useCallback(
     async (name: string, phone: string) => {
@@ -278,9 +298,9 @@ function ExamRunner() {
                 خلصت الامتحان المجاني وإعادة التطور في {subjectMeta?.name}! 🏆
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-semibold">
-                اشترك في الباقة الكاملة لـ «مِقياس» (٧٥ ج.م — أقل من تمن حصة درس
-                واحد!) عشان تفتح <strong>امتحانات قياس غير محدودة بأسئلة متغيرة</strong>{" "}
-                وكل محطات العلاج والمذكرات، أو امتحن مادة تانية مجاناً!
+                اشترك في الباقة الكاملة لـ «مِقياس» (٤٩ ج.م شهرياً فقط!) عشان
+                تفتح <strong>امتحانات متخصصة على كل باب لوحده</strong> وامتحانات
+                شاملة غير محدودة لكل مواد شعبتك، أو امتحن مادة تانية مجاناً!
               </p>
               <div className="space-y-2.5">
                 <Link
@@ -360,7 +380,9 @@ function ExamRunner() {
 
       <div className="flex items-center justify-between mb-3">
         <span className="text-xs font-extrabold text-slate-500">
-          {subjectMeta?.name} • سؤال {currentIndex + 1} من {questions.length}
+          {subjectMeta?.name}
+          {chapterParam ? ` (${chapterParam})` : ""} • سؤال {currentIndex + 1} من{" "}
+          {questions.length}
         </span>
         {currentIndex > 0 && (
           <button
@@ -377,7 +399,7 @@ function ExamRunner() {
       {/* Question Text + Optional SVG Diagram */}
       <div className="flex-1">
         <h2 className="text-lg sm:text-xl font-black text-slate-900 leading-relaxed mb-3">
-          {currentQuestion.text}
+          <MathOptionText text={currentQuestion.text} />
         </h2>
 
         <QuestionDiagram type={currentQuestion.diagram} />

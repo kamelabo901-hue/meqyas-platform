@@ -33,6 +33,8 @@ export interface ForecastResult {
   potentialProjectedPercent: number;
   potentialProjectedOutOf320: number;
   potentialCollege: string;
+  formulaNote: string;
+  isPartialEstimate: boolean;
   motivationTitle: string;
   motivationMessage: string;
   tone: "emerald" | "amber" | "rose";
@@ -48,24 +50,34 @@ export function predictEndOfYearOutcome(params: {
   total: number;
   stream: StreamType;
   studentName?: string;
+  testedSubjectsCount?: number;
+  totalStreamSubjects?: number;
 }): ForecastResult {
-  const { score, total, stream, studentName } = params;
-  const rawPct = total > 0 ? (score / total) * 100 : 0;
+  const {
+    score,
+    total,
+    stream,
+    studentName,
+    testedSubjectsCount = 1,
+    totalStreamSubjects = 5,
+  } = params;
 
-  // Realistic projected end-of-year percentage (accounts for diagnostic exam being harder/tricky)
+  // Transparent exact percentage directly from actual student score (zero hidden inflation!)
+  const rawPct = total > 0 ? (score / total) * 100 : 0;
   const currentProjectedPercent = Math.min(
-    98.5,
-    Math.max(54, Math.round((rawPct * 0.72 + 25.5) * 10) / 10)
+    100,
+    Math.max(0, Math.round(rawPct * 10) / 10)
   );
   const currentProjectedOutOf320 = Math.round(
     (currentProjectedPercent / 100) * 320
   );
 
-  // Realistic jump after mastering the 3 weakest lessons (+9% to +15% capped at 97.5%)
-  const boost = rawPct < 60 ? 14 : rawPct < 80 ? 10.5 : 5.5;
+  // Realistic modest gain if the student fixes their 3 weakest lessons (proportional to missed gap)
+  const missedPct = Math.max(0, 100 - currentProjectedPercent);
+  const realisticGain = Math.min(12, Math.round(missedPct * 0.35 * 10) / 10);
   const potentialProjectedPercent = Math.min(
-    97.5,
-    Math.round((currentProjectedPercent + boost) * 10) / 10
+    98,
+    Math.round((currentProjectedPercent + realisticGain) * 10) / 10
   );
   const potentialProjectedOutOf320 = Math.round(
     (potentialProjectedPercent / 100) * 320
@@ -74,8 +86,14 @@ export function predictEndOfYearOutcome(params: {
   const currentTier = pickTier(stream, currentProjectedPercent);
   const potentialTier = pickTier(stream, potentialProjectedPercent);
   const firstName = (studentName || "يا بطل").split(" ")[0];
+  const isPartialEstimate = testedSubjectsCount < totalStreamSubjects;
 
-  if (currentProjectedPercent >= 89) {
+  const formulaNote =
+    testedSubjectsCount === 1
+      ? `تقدير مبدئي محسوب مباشرة من نسبتك الفعلية (${currentProjectedPercent}%) في مادة واحدة فقط — امتحن باقي مواد شعبتك لتقدير مجموعك الكلي بدقة.`
+      : `محسوب مباشرة من المتوسط الحقيقي لآخر درجاتك في ${testedSubjectsCount} من أصل ${totalStreamSubjects} مواد (${currentProjectedPercent}% × 320 = ${currentProjectedOutOf320} درجة).`;
+
+  if (currentProjectedPercent >= 88) {
     return {
       currentProjectedPercent,
       currentProjectedOutOf320,
@@ -84,14 +102,16 @@ export function predictEndOfYearOutcome(params: {
       potentialProjectedPercent,
       potentialProjectedOutOf320,
       potentialCollege: potentialTier.college,
-      motivationTitle: `ما شاء الله عليك يا ${firstName}.. إنت في منطقة القمة!`,
+      formulaNote,
+      isPartialEstimate,
+      motivationTitle: `أداء ممتاز يا ${firstName} (${currentProjectedPercent}%)`,
       motivationMessage:
-        "مستواك قوي جداً ومبشّر، بس أوائل الجمهورية بيفرقوا عن غيرهم بنص درجة في التريكات! قفّل الـ ٣ دروس اللي طلعولك تحت عشان تضمن أعلى كلية في تنسيقك وإنت مطمن.",
+        "نسبتك الفعلية عالية، واللي هيفرق معاك دلوقتي هو تقفيل فخاخ الأسئلة الدقيقة في الدروس اللي غلطت فيها والاختبار على كل باب لوحده.",
       tone: "emerald",
     };
   }
 
-  if (currentProjectedPercent >= 76) {
+  if (currentProjectedPercent >= 70) {
     return {
       currentProjectedPercent,
       currentProjectedOutOf320,
@@ -100,9 +120,11 @@ export function predictEndOfYearOutcome(params: {
       potentialProjectedPercent,
       potentialProjectedOutOf320,
       potentialCollege: potentialTier.college,
-      motivationTitle: `متقلقش يا ${firstName}.. إنت قريب جداً من حلمك!`,
+      formulaNote,
+      isPartialEstimate,
+      motivationTitle: `مستوى جيد يا ${firstName} (${currentProjectedPercent}%) وتقدر ترفعه بسرعة`,
       motivationMessage:
-        "لسه قدامك وقت كافي جداً تلحق نفسك وتطلع لكلية أحلامك. الفرق بين مجموعك دلوقتي وكليات القمة مش ساعات مذاكرة زيادة — الفرق بس إنك تعالج الـ ٣ دروس اللي بيسحبوا درجاتك تحت دول!",
+        "بدل ما تعيد مذاكرة المنهج كله، ركّز على أضعف ٣ دروس طلعولك تحت عشان ترفع نسبتك بشكل حقيقي في إعادة القياس.",
       tone: "amber",
     };
   }
@@ -115,9 +137,11 @@ export function predictEndOfYearOutcome(params: {
     potentialProjectedPercent,
     potentialProjectedOutOf320,
     potentialCollege: potentialTier.college,
-    motivationTitle: `متقلقش خالص يا ${firstName}.. لسه فيه وقت تلحق نفسك وتقلب النتيجة!`,
+    formulaNote,
+    isPartialEstimate,
+    motivationTitle: `خطوة ممتازة إنك قِست مستواك بدري يا ${firstName} (${currentProjectedPercent}%)`,
     motivationMessage:
-      "طلاب كتير بدأوا بمستوى أقل من كده وقفلوا آخر السنة لأنهم عرفوا نقط ضعفهم بدري بدل ما يضيعوا وقتهم. أهم خطوة عملتها إنك عرفت الـ ٣ دروس اللي واقع فيهم النهارده — ابدأ بأول درس مجاناً دلوقتي وهتشوف مستواك بيتغير في ١٠ دقايق!",
+      "الصراحة في القياس هي أول خطوة للعلاج. ابدأ بأول محطة علاجية مجاناً تحت، وبعد ما تفهم الفخاخ جرّب امتحان قياس جديد وشوف الفرق الفعلي في درجتك.",
     tone: "rose",
   };
 }

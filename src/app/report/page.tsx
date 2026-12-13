@@ -39,8 +39,11 @@ export default function ProgressReportPage() {
   }, []);
 
   const isPremium = student?.isPremium ?? false;
-  const activeSubjects = SUBJECTS_META.filter((s) => s.available);
   const attempts = myAttempts;
+  const currentStream = student?.stream || attempts[0]?.stream || "science_bio";
+  const activeSubjects = SUBJECTS_META.filter(
+    (s) => s.available && s.streams.includes(currentStream)
+  );
 
   if (attempts.length === 0) {
     return (
@@ -133,17 +136,22 @@ export default function ProgressReportPage() {
         </button>
       </div>
 
-      {/* Overall End-of-Year College Forecast across tested subjects */}
+      {/* Overall Transparent Average across latest attempt of each tested subject */}
       {(() => {
-        const totalScore = attempts.reduce((s, a) => s + a.score, 0);
-        const totalPossible = attempts.reduce((s, a) => s + a.total, 0);
+        const testedLatest = latestBySubject
+          .map((item) => item.latest)
+          .filter((a): a is ExamAttempt => Boolean(a));
+        const totalScore = testedLatest.reduce((s, a) => s + a.score, 0);
+        const totalPossible = testedLatest.reduce((s, a) => s + a.total, 0);
         return (
           <CollegeForecastCard
             score={totalScore}
             total={totalPossible}
-            stream={student?.stream || attempts[0].stream}
+            stream={currentStream}
             studentName={student?.name || attempts[0].studentName}
             isPremium={isPremium}
+            testedSubjectsCount={testedLatest.length}
+            totalStreamSubjects={activeSubjects.length}
           />
         );
       })()}

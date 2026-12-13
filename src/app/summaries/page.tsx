@@ -35,7 +35,9 @@ function SummariesView() {
   const initialSubject = (searchParams.get("subject") || "physics") as SubjectId;
 
   const [subjectId, setSubjectId] = useState<SubjectId>(
-    ["physics", "chemistry", "arabic", "english"].includes(initialSubject)
+    ["physics", "chemistry", "arabic", "english", "biology", "math"].includes(
+      initialSubject
+    )
       ? initialSubject
       : "physics"
   );
@@ -79,13 +81,13 @@ function SummariesView() {
             className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm shrink-0 shadow-lg transition"
           >
             <Crown className="w-4 h-4 text-amber-400" />
-            <span>فتح الـ ٤٠ درس كاملين (VIP)</span>
+            <span>فتح الـ ٥٢ درس كاملين (VIP)</span>
           </Link>
         )}
       </div>
 
       {/* Subject Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 mb-6">
         {activeSubjects.map((s) => (
           <button
             key={s.id}

@@ -5,18 +5,21 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Award,
+  BookOpenCheck,
   CheckCircle2,
   Clock,
   Copy,
   Crown,
   ExternalLink,
+  Layers,
+  Lock,
   MessageCircle,
   RefreshCw,
   ShieldCheck,
   Smartphone,
   Sparkles,
-  Trophy,
 } from "lucide-react";
+import { BASE_LESSONS, BASE_QUESTIONS } from "@/data/curriculumIndex";
 import { EGYPT_GOVERNORATES } from "@/data/egyptGovernorates";
 import {
   AdminSettings,
@@ -40,6 +43,7 @@ function toWhatsappUrl(rawPhone: string, message: string): string {
 function SubscribeFlow() {
   const searchParams = useSearchParams();
   const attemptId = searchParams.get("attemptId") || "";
+  const reason = searchParams.get("reason") || "";
 
   const [settings, setSettings] = useState<AdminSettings | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<"monthly" | "term">("monthly");
@@ -48,6 +52,7 @@ function SubscribeFlow() {
   );
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [accountPin, setAccountPin] = useState("");
   const [governorate, setGovernorate] = useState("القاهرة");
   const [senderRef, setSenderRef] = useState("");
   const [formError, setFormError] = useState("");
@@ -65,6 +70,7 @@ function SubscribeFlow() {
       setPhone(stu.phone);
       setGovernorate(stu.governorate);
       setIsPremium(stu.isPremium);
+      if (stu.pin) setAccountPin(stu.pin);
     }
     syncWithCloudServer().then((res) => {
       setSettings(getAdminSettings());
@@ -80,8 +86,8 @@ function SubscribeFlow() {
       : settings.termPriceEgp;
   const planName =
     selectedPlan === "monthly"
-      ? "باقة الشهر الشاملة (كل المواد)"
-      : "باقة الترم الكامل VIP (٣ شهور)";
+      ? "الباقة الشهرية (كل المواد + امتحانات كل باب)"
+      : "باقة الـ ٣ شهور VIP (كل المواد + امتحانات كل باب)";
 
   const destinationValue =
     method === "vodafone_cash"
@@ -96,6 +102,9 @@ function SubscribeFlow() {
     0,
     threeMonthsSeparate - settings.termPriceEgp
   );
+
+  const totalBankQuestions = BASE_QUESTIONS.length;
+  const totalBankLessons = BASE_LESSONS.length;
 
   const handleCopyDestination = async () => {
     await navigator.clipboard.writeText(destinationValue);
@@ -113,8 +122,12 @@ function SubscribeFlow() {
       setFormError("اكتب رقم موبايل مصري صحيح (١١ رقم يبدأ بـ 01).");
       return;
     }
+    if (accountPin && accountPin.length !== 4) {
+      setFormError("الكود السري لحماية الحساب لازم يكون ٤ أرقام (أو سيبه فاضي).");
+      return;
+    }
     if (senderRef.trim().length < 4) {
-      setFormError("اكتب الرقم اللي حوّلت منه أو رقم العملية المرجعي.");
+      setFormError("اكتب الرقم اللي حوّلت منه أو اسم حساب إنستاباي.");
       return;
     }
     setFormError("");
@@ -132,6 +145,7 @@ function SubscribeFlow() {
         governorate,
         stream: existing?.stream || "science_bio",
         isPremium: existing?.isPremium || false,
+        pin: accountPin.trim() || existing?.pin || undefined,
         referralCode: existing?.referralCode,
         referredBy: existing?.referredBy,
         successfulReferrals: existing?.successfulReferrals || 0,
@@ -170,24 +184,22 @@ function SubscribeFlow() {
             اشتراكك مفعل بالكامل (VIP)!
           </h1>
           <p className="text-sm text-slate-600 mb-6">
-            كل الدروس العلاجية، امتحانات تقفيل الثغرات، وكروت ملخصات المنهج
-            مفتوحة في حسابك دلوقتي ومربوطة برقمك ({phone}) على أي جهاز.
+            كل امتحانات الأبواب المتخصصة، المحطات العلاجية، وملخصات الـ ٦ مواد
+            مفتوحة في حسابك ومربوطة برقمك ({phone}) على أي جهاز.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href="/summaries"
               className="px-6 py-3 rounded-xl bg-slate-900 text-white font-black text-sm"
             >
-              فتح ملخصات المنهج
+              فتح ملخصات الـ ٦ مواد
             </Link>
-            {attemptId && (
-              <Link
-                href={`/results/${attemptId}`}
-                className="px-6 py-3 rounded-xl bg-blue-600 text-white font-black text-sm"
-              >
-                العودة لعلاج باقي الدروس
-              </Link>
-            )}
+            <Link
+              href={attemptId ? `/results/${attemptId}` : "/"}
+              className="px-6 py-3 rounded-xl bg-blue-600 text-white font-black text-sm"
+            >
+              {attemptId ? "العودة لعلاج باقي الدروس" : "ابدأ امتحان باب متخصص"}
+            </Link>
           </div>
         </div>
       </div>
@@ -195,49 +207,52 @@ function SubscribeFlow() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 pb-20 space-y-8">
-      {/* Honest Header */}
+    <div className="max-w-4xl mx-auto px-4 py-8 pb-20 space-y-7">
+      {/* Honest 2027 Cohort Header */}
       <div className="text-center max-w-2xl mx-auto">
         <span className="inline-flex items-center gap-1.5 text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-200 px-3.5 py-1 rounded-full">
           <Sparkles className="w-3.5 h-3.5" />
-          باقة الإطلاق المخفضة لدفعة ٢٠٢٦ • خصم ٥٠٪ عن السعر الأصلي
+          دفعة ٢٠٢٧ • ٦ مواد متاحة الآن بالكامل (شاملة الأحياء والرياضيات)
         </span>
         <h1 className="text-2xl sm:text-4xl font-black text-slate-900 mt-3 mb-2">
-          افتح خطة علاجك الكاملة في كل المواد
+          {reason === "chapter"
+            ? "افتح امتحانات كل باب لوحده لكل مواد شعبتك"
+            : "اشترك في «مِقياس» بسعر واضح وبدون أي مبالغة"}
         </h1>
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          اشتراك واحد بـ <strong>أقل من تمن حصة درس واحدة في الشهر</strong> —
-          شامل الـ ٤ مواد المشتركة (الفيزياء، الكيمياء، العربي، والإنجليزي)
-          ومحفوظ برقم موبايلك على أي جهاز.
+          سعر صريح ومباشر (<strong>{settings.monthlyPriceEgp} ج.م شهرياً</strong>)
+          يفتحلك <strong>امتحانات متخصصة على كل باب لوحده</strong> + باقي
+          المحطات العلاجية + ملخصات فخاخ الوزارة لجميع مواد شعبتك — بضمان استرداد
+          ١٠٠٪ خلال ٤٨ ساعة.
         </p>
       </div>
 
-      {/* Explicit Trust & SLA Bar */}
+      {/* 48-Hour 100% Money-Back Guarantee + Live Bank Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-2xl bg-white border border-slate-200 p-3.5 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5" />
+        <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-3.5 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-black text-slate-900">
-              تفعيل خلال ١٥ دقيقة
+            <p className="text-xs font-black text-emerald-950">
+              ضمان استرداد ١٠٠٪ (٤٨ ساعة)
             </p>
-            <p className="text-[11px] text-slate-500 font-semibold">
-              وبحد أقصى ساعة واحدة طوال اليوم
+            <p className="text-[11px] text-emerald-800 font-semibold">
+              لو مش مفيدة ليك، فلوسك ترجعلك كاملة بدون أسئلة
             </p>
           </div>
         </div>
 
         <div className="rounded-2xl bg-white border border-slate-200 p-3.5 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" />
+            <BookOpenCheck className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs font-black text-slate-900">
-              حسابك مربوط برقمك
+              {totalBankQuestions} سؤال • {totalBankLessons} درس
             </p>
             <p className="text-[11px] text-slate-500 font-semibold">
-              افتح اشتراكك ونتائجك من أي موبايل أو لابتوب
+              فيزياء، كيمياء، عربي، إنجليزي، أحياء ورياضيات
             </p>
           </div>
         </div>
@@ -245,27 +260,27 @@ function SubscribeFlow() {
         <a
           href={toWhatsappUrl(
             supportPhone,
-            "السلام عليكم، عندي استفسار بخصوص الاشتراك في منصة مِقياس ٣ ثانوي"
+            "السلام عليكم م. محمد، عندي استفسار بخصوص الاشتراك في منصة مِقياس دفعة ٢٠٢٧"
           )}
           target="_blank"
           rel="noreferrer"
-          className="rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 p-3.5 flex items-center gap-3 transition"
+          className="rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 p-3.5 flex items-center gap-3 transition"
         >
-          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 text-emerald-400 flex items-center justify-center shrink-0">
             <MessageCircle className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-black text-emerald-950">
-              دعم واتساب مباشر ↗
+            <p className="text-xs font-black text-slate-900">
+              تواصل مباشر مع المؤسس ↗
             </p>
-            <p className="text-[11px] text-emerald-800 font-bold" dir="ltr">
-              {supportPhone}
+            <p className="text-[11px] text-slate-600 font-bold" dir="ltr">
+              واتساب: {supportPhone}
             </p>
           </div>
         </a>
       </div>
 
-      {/* Plan Selector (Accurate Math!) */}
+      {/* Honest Plan Selector (Zero fake crossed-out anchor prices!) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <button
           type="button"
@@ -281,30 +296,27 @@ function SubscribeFlow() {
               الباقة الشهرية (كل المواد)
             </span>
             <span className="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full">
-              الأكثر طلباً
+              مرنة • شهر واحد
             </span>
           </div>
           <div className="flex items-baseline gap-2 mb-3">
             <span className="text-3xl font-black text-slate-900">
               {settings.monthlyPriceEgp} ج.م
             </span>
-            <span className="text-sm font-bold text-rose-500 line-through">
-              {settings.monthlyPriceEgp * 2} ج.م
-            </span>
             <span className="text-xs font-bold text-slate-500">/ ٣٠ يوم</span>
           </div>
           <ul className="space-y-1.5 text-xs text-slate-600 font-semibold">
             <li className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              فتح كل المحطات العلاجية للدروس اللي واقع فيها
+              <Layers className="w-4 h-4 text-blue-600 shrink-0" />
+              <strong>امتحانات متخصصة على كل باب لوحده</strong> (ميزة حصرية)
             </li>
             <li className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              ملخصات القوانين وفخاخ الوزارة للـ ٤ مواد
+              شامل الـ ٦ مواد الآن (بما فيها الأحياء والرياضيات)
             </li>
             <li className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              امتحانات قياس غير محدودة بأسئلة متجددة
+              كل المحطات العلاجية + ملخصات الـ {totalBankLessons} درس
             </li>
           </ul>
         </button>
@@ -320,26 +332,26 @@ function SubscribeFlow() {
         >
           <div className="flex items-center justify-between mb-2">
             <span className="font-black text-base text-slate-900">
-              باقة الـ ٣ شهور الكاملة VIP
+              باقة الـ ٣ شهور VIP
             </span>
-            <span className="text-xs font-bold bg-amber-200 text-amber-950 px-2.5 py-0.5 rounded-full">
-              خصم ٥٠٪ عن ٣٩٩ ج
-            </span>
+            {termSavingsVsMonthly > 0 && (
+              <span className="text-xs font-bold bg-amber-200 text-amber-950 px-2.5 py-0.5 rounded-full">
+                وفر {termSavingsVsMonthly} ج عن الشهري
+              </span>
+            )}
           </div>
           <div className="flex items-baseline gap-2 mb-1.5">
             <span className="text-3xl font-black text-slate-900">
               {settings.termPriceEgp} ج.م
             </span>
-            <span className="text-sm font-bold text-rose-500 line-through">
-              399 ج.م
-            </span>
             <span className="text-xs font-bold text-slate-500">
-              / ٣ شهور كاملة
+              / ٩٠ يوم (≈ {Math.round(settings.termPriceEgp / 3)} ج/شهر)
             </span>
           </div>
           {termSavingsVsMonthly > 0 && (
             <p className="text-[11px] font-extrabold text-amber-900 mb-2.5">
-              أوفر بـ {termSavingsVsMonthly} ج عن التجديد الشهري ({threeMonthsSeparate} ج) + شامل المواد التخصصية
+              بدل ما تدفع {threeMonthsSeparate} ج على ٣ شهور متفرقة (٣ ×{" "}
+              {settings.monthlyPriceEgp} ج)
             </p>
           )}
           <ul className="space-y-1.5 text-xs text-slate-600 font-semibold">
@@ -349,11 +361,11 @@ function SubscribeFlow() {
             </li>
             <li className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              فتح الأحياء (علوم) والرياضيات (رياضة) مجاناً في يناير
+              فتح كل التحديثات والأسئلة الجديدة لدفعة ٢٠٢٧ تلقائياً
             </li>
             <li className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              تقرير تراكمي شامل بتطور درجاتك وترتيبك بالمحافظة
+              سجل تتبع التطور التراكمي بين محاولاتك في كل مادة
             </li>
           </ul>
         </button>
@@ -366,8 +378,9 @@ function SubscribeFlow() {
             <h2 className="text-lg font-black text-slate-900">
               خطوة الدفع والتفعيل السريع ({amount} ج.م فقط)
             </h2>
-            <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-              ⚡ تفعيل خلال ١٥ دقيقة
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+              <Clock className="w-3.5 h-3.5" />
+              تفعيل خلال ١٥ دقيقة
             </span>
           </div>
 
@@ -411,9 +424,9 @@ function SubscribeFlow() {
                   حوّل مبلغ{" "}
                   <strong className="text-amber-400">{amount} ج.م</strong> إلى{" "}
                   {method === "vodafone_cash"
-                    ? "رقم محفظة فودافون كاش:"
+                    ? "محفظة فودافون كاش (م. محمد كامل):"
                     : isInstapayLink
-                    ? "رابط الدفع الرسمي على InstaPay:"
+                    ? "رابط InstaPay المباشر (م. محمد كامل):"
                     : "عنوان InstaPay:"}
                 </p>
                 {isInstapayLink ? (
@@ -467,7 +480,7 @@ function SubscribeFlow() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   اسم الطالب
@@ -495,6 +508,9 @@ function SubscribeFlow() {
                   className="w-full rounded-xl border-2 border-slate-200 px-3.5 py-2.5 text-right text-sm font-bold focus:border-blue-600 focus:outline-none"
                 />
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   المحافظة
@@ -510,6 +526,25 @@ function SubscribeFlow() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
+                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                  <span>كود سري لحماية حسابك (٤ أرقام • اختياري)</span>
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  dir="ltr"
+                  value={accountPin}
+                  onChange={(e) =>
+                    setAccountPin(e.target.value.replace(/\D/g, "").slice(0, 4))
+                  }
+                  placeholder="مثال: 4820"
+                  className="w-full rounded-xl border-2 border-slate-200 px-3.5 py-2.5 text-right text-sm font-bold focus:border-blue-600 focus:outline-none"
+                />
               </div>
             </div>
 
@@ -540,25 +575,19 @@ function SubscribeFlow() {
             >
               {submitting
                 ? "جاري تسجيل طلب التفعيل..."
-                : "تأكيد التحويل وطلب تفعيل الحساب خلال ١٥ دقيقة"}
+                : `تأكيد التحويل (${amount} ج.م) وطلب التفعيل خلال ١٥ دقيقة`}
             </button>
 
-            <div className="pt-2 text-center">
-              <a
-                href={toWhatsappUrl(
-                  supportPhone,
-                  `السلام عليكم، عايز أستفسر أو أبعت سكرين تحويل اشتراك مِقياس (${planName} - ${amount} ج)`
-                )}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 hover:underline"
+            <p className="text-[11px] text-center text-slate-500 font-semibold">
+              بإرسال الطلب فأنت محمي بـ{" "}
+              <Link
+                href="/terms"
+                className="text-blue-700 font-extrabold hover:underline"
               >
-                <MessageCircle className="w-4 h-4" />
-                <span>
-                  تحب تبعت سكرين التحويل على واتساب للتفعيل الفوري؟ اضغط هنا ({supportPhone})
-                </span>
-              </a>
-            </div>
+                ضمان الاسترداد ١٠٠٪ خلال ٤٨ ساعة وسياسة الخصوصية
+              </Link>
+              .
+            </p>
           </form>
         </div>
       ) : (
@@ -572,14 +601,14 @@ function SubscribeFlow() {
           <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
             بيتم مراجعة التحويل وتفعيل اشتراكك على رقم{" "}
             <strong dir="ltr">{normalizeEgyptianPhone(phone) || phone}</strong>{" "}
-            خلال <strong>١٥ دقيقة</strong>. تقدر كمان تبعت سكرين التحويل على
-            واتساب الدعم لتفعيله في نفس اللحظة:
+            خلال <strong>١٥ دقيقة</strong>. تقدر تبعت سكرين التحويل على واتساب
+            للتفعيل الفوري:
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
             <a
               href={toWhatsappUrl(
                 supportPhone,
-                `السلام عليكم، سجلت طلب تفعيل على مِقياس باسم (${name}) ورقم (${phone}) بمبلغ ${amount} ج (${senderRef})`
+                `السلام عليكم م. محمد، سجلت طلب تفعيل على مِقياس باسم (${name}) ورقم (${phone}) بمبلغ ${amount} ج (${senderRef})`
               )}
               target="_blank"
               rel="noreferrer"
@@ -615,98 +644,36 @@ function SubscribeFlow() {
         </div>
       )}
 
-      {/* Visual Report Preview + Early Student Reviews + Who We Are */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-        {/* Realistic Sample Report Preview Card */}
-        <div className="rounded-3xl bg-white border-2 border-slate-200 p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-black text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
-              📊 شكل التقرير والخطة بعد الاشتراك
-            </span>
-            <span className="text-[11px] font-bold text-slate-400">
-              نموذج حقيقي من المنصة
-            </span>
-          </div>
-
-          <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-blue-300 font-bold">الفيزياء • محافظة الجيزة</span>
-              <span className="bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                <Trophy className="w-3 h-3" /> المركز #١٤
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between border-b border-white/10 pb-2">
-              <span className="text-2xl font-black">
-                15<span className="text-xs text-slate-400">/20</span>
-              </span>
-              <span className="text-xs font-black text-emerald-400">
-                توقعك: ٧٨٪ ⬅ ٩٢٪ (هندسة / طب)
-              </span>
-            </div>
-            <div className="space-y-1.5 text-[11px]">
-              <div className="flex items-center justify-between bg-white/10 px-2.5 py-1.5 rounded-lg">
-                <span>✓ محطة ١: كيرشوف وتجزئة التيار</span>
-                <span className="text-emerald-300 font-black">تم تقفيلها 5/5</span>
-              </div>
-              <div className="flex items-center justify-between bg-white/10 px-2.5 py-1.5 rounded-lg">
-                <span>✓ محطة ٢: الحث الكهرومغناطيسي ولينز</span>
-                <span className="text-amber-300 font-black">مفتوحة VIP</span>
-              </div>
-              <div className="flex items-center justify-between bg-white/10 px-2.5 py-1.5 rounded-lg">
-                <span>✓ محطة ٣: دوائر التيار المتردد والرنين</span>
-                <span className="text-amber-300 font-black">مفتوحة VIP</span>
-              </div>
-            </div>
-          </div>
-
-          <p className="text-xs text-slate-600 font-semibold leading-relaxed">
-            كل محطة بتجمعلك: <strong>الزتونة + فخ امتحان الوزارة + مثال محلول + مقطع إنقاذ ٤ دقايق بالدقيقة + محاكاة تفاعلية + ٥ أسئلة تقفيل</strong>.
-          </p>
-        </div>
-
-        {/* Who We Are + Grounded Student Feedback */}
-        <div className="space-y-4">
-          <div className="rounded-3xl bg-white border-2 border-slate-200 p-5 space-y-2">
-            <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-emerald-600" />
-              <span>مين ورا «مِقياس» وإزاي بنحط الأسئلة؟</span>
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-              فريق «مِقياس» بناه مهندسون ومتخصصون في امتحانات الثانوية العامة
-              المصرية. كل سؤال في بنك الأسئلة متراجع على{" "}
-              <strong>
-                امتحانات الوزارة الرسمية والنماذج الاسترشادية لدور أول وثاني
-              </strong>
-              ، ومربوط بمقاطع الشرح الرسمية لأشهر مدرسي مصر على يوتيوب لتوفير
-              ساعات التوهان.
-            </p>
-          </div>
-
-          <div className="rounded-3xl bg-white border-2 border-slate-200 p-5 space-y-2.5">
-            <h3 className="text-xs font-black text-slate-900">
-              💬 آراء طلبة ٣ ثانوي اللي جربوا القياس والعلاج:
-            </h3>
-            <div className="space-y-2 text-xs">
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="font-bold text-slate-800">
-                  «كنت فاكر إني واقع في الكهربية كلها، القياس طلعني غلطان في
-                  قانون كيرشوف الثاني وأوميتر بس. قفلتهم في ثلث ساعة!»
-                </p>
-                <p className="text-[11px] text-slate-500 font-bold mt-1">
-                  — عبد الرحمن ط. (علمي رياضة • القاهرة)
-                </p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="font-bold text-slate-800">
-                  «أحسن حاجة إن الفيديو مقصوص ٤ دقايق على قد الحتة اللي غلطت
-                  فيها بالظبط من غير ما أسرح في محاضرة ٤ ساعات.»
-                </p>
-                <p className="text-[11px] text-slate-500 font-bold mt-1">
-                  — سلمى م. (علمي علوم • الدقهلية)
-                </p>
-              </div>
-            </div>
-          </div>
+      {/* Transparent Founder Attribution & Refund Guarantee (Zero fake testimonials!) */}
+      <div className="rounded-3xl bg-white border-2 border-slate-200 p-6 space-y-3">
+        <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+          <Award className="w-5 h-5 text-emerald-600 shrink-0" />
+          <span>شفافية كاملة: مين ورا «مِقياس» وإيه اللي بتاخده فعلياً؟</span>
+        </h3>
+        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-semibold">
+          مؤسس ومشغّل المنصة: <strong>م. محمد كامل</strong> (رقم التواصل
+          المباشر: <span dir="ltr">01033667940</span>). مش بنبيعلك «فيديوهات
+          يوتيوب مجانية» — الفيديوهات ومحاكاة PhET أدوات مساعدة مجانية من
+          أصحابها، أما قيمة اشتراك «مِقياس» الحقيقية فهي:{" "}
+          <strong>
+            بنك من {totalBankQuestions} سؤال مصنف بالباب والدرس والفخ في ٦ مواد
+            + امتحانات متخصصة على كل باب لوحده + ملخصات «الزتونة وفخاخ الوزارة»
+            لـ {totalBankLessons} درس
+          </strong>{" "}
+          توفّرلك ساعات التوهان في المراجعة.
+        </p>
+        <div className="pt-1 flex flex-wrap items-center gap-4 text-xs font-extrabold">
+          <Link href="/terms" className="text-blue-700 hover:underline">
+            قراءة سياسة الاسترداد (٤٨ ساعة) والخصوصية ↗
+          </Link>
+          <a
+            href="https://www.facebook.com/share/1CXRWAAxHg/"
+            target="_blank"
+            rel="noreferrer"
+            className="text-slate-600 hover:text-blue-700 hover:underline"
+          >
+            صفحة مِقياس الرسمية على فيسبوك ↗
+          </a>
         </div>
       </div>
     </div>

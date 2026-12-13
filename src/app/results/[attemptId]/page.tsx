@@ -298,15 +298,17 @@ export default function ResultsDiagnosisPage() {
           </div>
           <div className="text-left">
             <p className="text-[11px] text-slate-400 font-bold">
-              بمستواك دلوقتي ⬅ بعد الـ ٣ محطات
+              نسبتك الفعلية في {subjectMeta?.name}
             </p>
             <p className="text-lg font-black text-emerald-400">
-              {forecast.currentProjectedPercent}% ⬅{" "}
-              {forecast.potentialProjectedPercent}%
+              {forecast.currentProjectedPercent}%
+              <span className="text-xs font-bold text-slate-400 mr-1.5">
+                (هدفك بعد العلاج: {forecast.potentialProjectedPercent}%)
+              </span>
             </p>
             <p className="text-[11px] text-amber-300 font-bold flex items-center justify-end gap-1">
               <GraduationCap className="w-3.5 h-3.5" />
-              <span>{forecast.potentialCollege}</span>
+              <span>مؤشر أولي: {forecast.currentCollege}</span>
             </p>
           </div>
         </div>
@@ -426,7 +428,7 @@ export default function ResultsDiagnosisPage() {
                         className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-blue-700 border-b-4 border-slate-950 text-white font-black text-xs flex items-center justify-center gap-1.5 transition"
                       >
                         <Crown className="w-3.5 h-3.5 text-amber-400" />
-                        <span>اشترك VIP وافتح كل المحطات والمذكرات (٧٥ ج)</span>
+                        <span>اشترك VIP (٤٩ ج/شهر) وافتح كل المحطات والأبواب</span>
                       </Link>
                       <Link
                         href="/rewards"
@@ -474,7 +476,7 @@ export default function ResultsDiagnosisPage() {
                 <span>
                   {isPremium
                     ? "افتح مذكرات التريكات والامتحانات"
-                    : "اشترك بـ ٧٥ ج.م وافتح المذكرات والامتحانات"}
+                    : "اشترك بـ ٤٩ ج/شهر وافتح امتحانات كل باب والمذكرات"}
                 </span>
               </Link>
             </div>
@@ -613,7 +615,7 @@ export default function ResultsDiagnosisPage() {
                         <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                       )}
                       <p className="font-bold text-xs text-slate-900">
-                        {idx + 1}. {q.text}
+                        {idx + 1}. <MathOptionText text={q.text} />
                       </p>
                     </div>
                     <div className="mr-6 space-y-1 text-[11px]">
@@ -631,7 +633,7 @@ export default function ResultsDiagnosisPage() {
                         الصح: <MathOptionText text={q.options[q.correctIndex]} />
                       </p>
                       <p className="text-slate-600 bg-slate-50 p-2 rounded-lg">
-                        💡 {q.explanation}
+                        💡 <MathOptionText text={q.explanation} />
                       </p>
                     </div>
                   </div>

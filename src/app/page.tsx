@@ -8,6 +8,8 @@ import {
   ArrowRight,
   Check,
   Clock3,
+  Crown,
+  Layers,
   Lock,
   Sparkles,
   Target,
@@ -20,6 +22,7 @@ import {
   getCurrentStudent,
   getMyAttempts,
   getStudentRewardEntitlements,
+  getSubjectChapters,
 } from "@/lib/platformStore";
 import { ExamAttempt, StreamType, SubjectId } from "@/types/platform";
 import DailyTrapCard from "@/components/DailyTrapCard";
@@ -31,6 +34,9 @@ function HomeContent() {
   const [governorate, setGovernorate] = useState<string>("القاهرة");
   const [stream, setStream] = useState<StreamType>("science_bio");
   const [subject, setSubject] = useState<SubjectId>("physics");
+  const [examMode, setExamMode] = useState<"full" | "chapter">("full");
+  const [selectedChapter, setSelectedChapter] = useState<string>("");
+  const [isPremium, setIsPremium] = useState(false);
   const [latestAttempt, setLatestAttempt] = useState<ExamAttempt | null>(null);
   const [unlockedWeakLessonsCount, setUnlockedWeakLessonsCount] = useState(1);
   const [showNewDiagnostic, setShowNewDiagnostic] = useState(false);
@@ -38,6 +44,7 @@ function HomeContent() {
 
   useEffect(() => {
     const saved = getCurrentStudent();
+    setIsPremium(Boolean(saved?.isPremium));
     setUnlockedWeakLessonsCount(
       getStudentRewardEntitlements(saved).unlockedWeakLessonsCount
     );
@@ -78,13 +85,27 @@ function HomeContent() {
     if (qStream === "science_bio" || qStream === "science_math") {
       setStream(qStream);
     }
-    if (qSub && ["physics", "chemistry", "arabic", "english"].includes(qSub)) {
+    if (
+      qSub &&
+      ["physics", "chemistry", "arabic", "english", "biology", "math"].includes(qSub)
+    ) {
       setSubject(qSub);
     }
     setShowNewDiagnostic(Boolean(qSub || qRef || qGov || qStream));
   }, [searchParams]);
 
   const subjects = SUBJECTS_META.filter((s) => s.streams.includes(stream));
+  const subjectChapters = getSubjectChapters(subject);
+  const activeChapter =
+    subjectChapters.find((c) => c.chapterTitle === selectedChapter)
+      ?.chapterTitle ||
+    subjectChapters[0]?.chapterTitle ||
+    "";
+  const activeChapterIdx = subjectChapters.findIndex(
+    (c) => c.chapterTitle === activeChapter
+  );
+  const isSelectedChapterLocked =
+    examMode === "chapter" && !isPremium && activeChapterIdx > 0;
   const latestLessonBreakdown = latestAttempt?.lessonBreakdown ?? [];
   const availableWeakLessonIds = latestAttempt?.weakestThreeLessonIds.slice(
     0,
@@ -111,7 +132,18 @@ function HomeContent() {
   ];
 
   const start = () => {
-    const params = new URLSearchParams({ gov: governorate, stream, scope: "full" });
+    if (isSelectedChapterLocked) {
+      router.push("/subscribe?reason=chapter");
+      return;
+    }
+    const params = new URLSearchParams({
+      gov: governorate,
+      stream,
+      scope: examMode === "chapter" ? "chapter" : "full",
+    });
+    if (examMode === "chapter" && activeChapter) {
+      params.set("chapter", activeChapter);
+    }
     router.push(`/exam/${subject}?${params.toString()}`);
   };
 
@@ -346,6 +378,79 @@ function HomeContent() {
               })}
             </div>
 
+            {/* Exam Depth Selector: Full Subject (Free) vs Single Chapter Deep-Dive (VIP) */}
+            <div className="mt-4 pt-4 border-t border-slate-100 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExamMode("full")}
+                  className={`py-2.5 px-3 rounded-xl border-2 text-xs font-black transition ${
+                    examMode === "full"
+                      ? "border-[#58cc02] bg-[#f3ffe4] text-slate-900"
+                      : "border-slate-200 bg-white text-slate-600"
+                  }`}
+                >
+                  قياس شامل (٢٠ سؤال • مجاني)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExamMode("chapter");
+                    if (!selectedChapter && subjectChapters[0]) {
+                      setSelectedChapter(subjectChapters[0].chapterTitle);
+                    }
+                  }}
+                  className={`py-2.5 px-3 rounded-xl border-2 text-xs font-black flex items-center justify-center gap-1 transition ${
+                    examMode === "chapter"
+                      ? "border-amber-500 bg-amber-50 text-amber-950"
+                      : "border-slate-200 bg-white text-slate-600"
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5 text-amber-600" />
+                  <span>باب واحد متخصص</span>
+                  {!isPremium && <Crown className="w-3.5 h-3.5 text-amber-500" />}
+                </button>
+              </div>
+
+              {examMode === "chapter" && subjectChapters.length > 0 && (
+                <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                  <p className="text-[11px] font-black text-amber-950">
+                    اختار الباب اللي عايز تمتحن فيه بعمق (الباب ١ معاينة مجانية، باقي الأبواب VIP):
+                  </p>
+                  <div className="space-y-1.5">
+                    {subjectChapters.map((ch, idx) => {
+                      const locked = !isPremium && idx > 0;
+                      const picked = activeChapter === ch.chapterTitle;
+                      return (
+                        <button
+                          key={ch.chapterTitle}
+                          type="button"
+                          onClick={() => setSelectedChapter(ch.chapterTitle)}
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-right text-xs font-bold transition ${
+                            picked
+                              ? "border-amber-500 bg-white text-slate-950 shadow-sm"
+                              : "border-amber-100 bg-white/60 text-slate-700 hover:bg-white"
+                          }`}
+                        >
+                          <span className="truncate">{ch.chapterTitle}</span>
+                          <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 inline-flex items-center gap-1">
+                            {locked ? (
+                              <>
+                                <Lock className="w-2.5 h-2.5 text-amber-600" />
+                                VIP
+                              </>
+                            ) : (
+                              `${ch.questionCount} سؤال`
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="mb-5 mt-5 border-t border-slate-100 pt-4">
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm font-black text-slate-700">٢</span>
@@ -383,8 +488,21 @@ function HomeContent() {
               onClick={start}
               className="path-cta flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-base font-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#46a302]"
             >
-              ابدأ القياس
-              <ArrowLeft className="h-5 w-5" />
+              {isSelectedChapterLocked ? (
+                <>
+                  <Crown className="h-5 w-5" />
+                  <span>اشترك VIP (٤٩ ج/شهر) وافتح كل الأبواب</span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    {examMode === "chapter"
+                      ? "ابدأ امتحان الباب المتخصص"
+                      : "ابدأ القياس الشامل"}
+                  </span>
+                  <ArrowLeft className="h-5 w-5" />
+                </>
+              )}
             </button>
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500">
               <Clock3 className="h-3.5 w-3.5" />

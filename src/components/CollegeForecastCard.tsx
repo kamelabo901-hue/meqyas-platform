@@ -19,6 +19,8 @@ interface Props {
   studentName?: string;
   isPremium?: boolean;
   attemptId?: string;
+  testedSubjectsCount?: number;
+  totalStreamSubjects?: number;
 }
 
 export default function CollegeForecastCard({
@@ -28,12 +30,16 @@ export default function CollegeForecastCard({
   studentName,
   isPremium = false,
   attemptId,
+  testedSubjectsCount = 1,
+  totalStreamSubjects = 5,
 }: Props) {
   const forecast = predictEndOfYearOutcome({
     score,
     total,
     stream,
     studentName,
+    testedSubjectsCount,
+    totalStreamSubjects,
   });
 
   const streamLabel = stream === "science_math" ? "علمي رياضة" : "علمي علوم";
@@ -54,10 +60,10 @@ export default function CollegeForecastCard({
           </div>
           <div>
             <h2 className="text-lg sm:text-xl font-black text-slate-900">
-              توقّع مجموعك آخر السنة وأعلى كلية تلحقها
+              مؤشر مستواك الفعلي مقارنة بتنسيق ({streamLabel})
             </h2>
-            <p className="text-xs text-slate-500">
-              تقدير استرشادي حسب تنسيق شعبة ({streamLabel}) ومستواك في الاختبار
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {forecast.formulaNote}
             </p>
           </div>
         </div>
@@ -134,13 +140,9 @@ export default function CollegeForecastCard({
             {!isPremium && (
               <div className="mt-4 pt-3.5 border-t border-slate-900/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs sm:text-sm font-black text-slate-900 leading-relaxed">
-                  💡 <strong>لو اشتركت معانا في «مِقياس»</strong> (أقل من تمن حصة
-                  درس واحد في الشهر!)، هنمسك الـ ٣ دروس دول نقفّلهم بامتحانات
-                  ذكية وملخصات التريكات لحد ما توصل إن شاء الله لـ{" "}
-                  <span className="text-emerald-700 underline">
-                    {forecast.potentialCollege}
-                  </span>
-                  !
+                  💡 مع اشتراك <strong>«مِقياس» (٤٩ ج/شهر)</strong> بتفتح
+                  امتحانات متخصصة على كل باب لوحده وباقي المحطات العلاجية
+                  وملخصات الـ ٦ مواد عشان تقفّل ثغراتك خطوة بخطوة.
                 </p>
                 <Link
                   href={

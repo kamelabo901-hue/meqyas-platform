@@ -83,10 +83,11 @@ export function toggleSoundEnabled(): boolean {
 }
 
 export function getStudentRankTitle(xp: number): string {
-  if (xp >= 600) return "مرشح أوائل الجمهورية 🏆";
-  if (xp >= 300) return "بطل المحافظة ⭐";
-  if (xp >= 120) return "صياد التريكات 🔥";
-  return "بداية البطل 🎯";
+  if (xp >= 1500) return "بطل المحافظة ⭐";
+  if (xp >= 800) return "منافس المحافظة ⚡";
+  if (xp >= 400) return "صياد التريكات 🔥";
+  if (xp >= 150) return "مكتشف الثغرات 🔍";
+  return "بداية القياس 🎯";
 }
 
 // Crisp zero-dependency Web Audio API Duolingo-style sound effects

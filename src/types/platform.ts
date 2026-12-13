@@ -99,6 +99,7 @@ export interface StudentProfile {
   governorate: string;
   stream: StreamType;
   isPremium: boolean;
+  pin?: string;
   referralCode?: string;
   referredBy?: string;
   successfulReferrals?: number;

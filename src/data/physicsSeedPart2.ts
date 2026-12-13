@@ -77,7 +77,7 @@ export const PHYSICS_LESSONS_PART2: Lesson[] = [
     title: "المفاعلة الحثية والسعوية والمعاوقة وحالة الرنين",
     shortDesc: "الأميتر الحراري، توصيل الملفات والمكثفات، دائرة RLC والدائرة المهتزة والرنين",
     teacherName: "م/ محمود مجدي — Physics Society",
-    videoTitle: "أقوى ملخص لدوائر التيار المتردد Study with 7oda دفعة 2026",
+    videoTitle: "أقوى ملخص لدوائر التيار المتردد تالتة ثانوي دفعة 2027",
     youtubeId: "yt0UYJVMZxc",
     startSeconds: 120,
     endSeconds: 960,

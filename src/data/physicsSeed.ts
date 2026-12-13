@@ -98,7 +98,7 @@ export const PHYSICS_LESSONS: Lesson[] = [
     title: "قانونا كيرشوف وحل المسائل المعقدة",
     shortDesc: "قانون حفظ الشحنة وحفظ الطاقة وفرق الجهد بين نقطتين في فرع مفتوح",
     teacherName: "م/ محمود مجدي — Physics Society",
-    videoTitle: "أقوى ملخص لكيرشوف تالتة ثانوي study with 7oda دفعة 2026",
+    videoTitle: "أقوى ملخص لكيرشوف تالتة ثانوي دفعة 2027",
     youtubeId: "kr8I0YeLhOQ",
     startSeconds: 120,
     endSeconds: 780,
