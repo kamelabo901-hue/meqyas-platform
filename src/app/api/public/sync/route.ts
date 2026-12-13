@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  dbAuthGoogle,
   dbAuthLogin,
   dbAuthRegister,
   dbCheckStudentVip,
@@ -100,24 +101,38 @@ export async function POST(req: Request) {
         | "submit_payment"
         | "contest_register"
         | "auth_login"
-        | "auth_register";
+        | "auth_register"
+        | "auth_google";
       student?: StudentProfile;
       attempt?: ExamAttempt;
       payment?: PaymentRequest;
       contestRegistration?: ServerContestRegistration;
       auth?: {
         name?: string;
-        phone: string;
-        pin: string;
+        phone?: string;
+        pin?: string;
+        email?: string;
+        googleId?: string;
         governorate?: string;
         stream?: "science_bio" | "science_math";
       };
     };
 
+    if (body.action === "auth_google" && body.auth) {
+      const result = await dbAuthGoogle({
+        email: body.auth.email || "",
+        name: body.auth.name || "",
+        googleId: body.auth.googleId || "",
+        governorate: body.auth.governorate,
+        stream: body.auth.stream,
+      });
+      return NextResponse.json(result, { status: result.ok ? 200 : 400 });
+    }
+
     if (body.action === "auth_login" && body.auth) {
       const result = await dbAuthLogin({
-        phone: body.auth.phone,
-        pin: body.auth.pin,
+        phone: body.auth.phone || "",
+        pin: body.auth.pin || "",
       });
       return NextResponse.json(result, { status: result.ok ? 200 : 401 });
     }
@@ -125,8 +140,8 @@ export async function POST(req: Request) {
     if (body.action === "auth_register" && body.auth) {
       const result = await dbAuthRegister({
         name: body.auth.name || "",
-        phone: body.auth.phone,
-        pin: body.auth.pin,
+        phone: body.auth.phone || "",
+        pin: body.auth.pin || "",
         governorate: body.auth.governorate || "القاهرة",
         stream: body.auth.stream || "science_bio",
       });

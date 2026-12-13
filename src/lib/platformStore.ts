@@ -2,6 +2,7 @@
 
 import { BASE_LESSONS, BASE_QUESTIONS } from "@/data/curriculumIndex";
 import { normalizeEgyptianPhone } from "@/lib/phoneUtils";
+import { signOutSupabaseBrowser } from "@/lib/supabaseBrowser";
 import {
   DuelSnapshot,
   ExamAttempt,
@@ -176,10 +177,65 @@ export function logoutCurrentStudent(): void {
     window.localStorage.removeItem("meqyas_gamification_v1");
     window.localStorage.removeItem("meqyas_study_plan_v1");
     window.localStorage.removeItem("meqyas_mistakes_v1");
+    void signOutSupabaseBrowser();
     window.dispatchEvent(new Event("meqyas-auth-change"));
     window.dispatchEvent(new Event("meqyas-gami-update"));
   } catch {
     // ignore
+  }
+}
+
+export async function completeGoogleLogin(params: {
+  email: string;
+  name: string;
+  googleId: string;
+}): Promise<{ ok: boolean; error?: string; student?: StudentProfile }> {
+  if (typeof window === "undefined") return { ok: false };
+  try {
+    const existingLocal = getCurrentStudent();
+    const res = await fetch("/api/public/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "auth_google",
+        auth: {
+          email: params.email,
+          name: params.name,
+          googleId: params.googleId,
+          governorate: existingLocal?.governorate || "القاهرة",
+          stream: existingLocal?.stream || "science_bio",
+        },
+      }),
+    });
+    const data = (await res.json()) as {
+      ok: boolean;
+      error?: string;
+      student?: StudentProfile;
+      attempts?: ExamAttempt[];
+      sessionToken?: string;
+    };
+    if (!data.ok || !data.student) {
+      return { ok: false, error: data.error || "تعذر إكمال الدخول بجوجل." };
+    }
+    const stu: StudentProfile = {
+      ...data.student,
+      referralCode:
+        data.student.referralCode || generateReferralCode(data.student.id),
+    };
+    saveCurrentStudent(stu);
+    if (data.sessionToken) saveSessionToken(data.sessionToken);
+    if (Array.isArray(data.attempts) && data.attempts.length > 0) {
+      const existing = safeRead<ExamAttempt[]>(KEYS.ATTEMPTS, []);
+      const seen = new Set(data.attempts.map((a) => a.id));
+      safeWrite(KEYS.ATTEMPTS, [
+        ...data.attempts,
+        ...existing.filter((a) => !seen.has(a.id)),
+      ]);
+    }
+    window.dispatchEvent(new Event("meqyas-auth-change"));
+    return { ok: true, student: stu };
+  } catch {
+    return { ok: false, error: "مشكلة في الاتصال — حاول تاني." };
   }
 }
 

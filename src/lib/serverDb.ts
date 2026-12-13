@@ -1290,3 +1290,76 @@ export async function dbAuthRegister(params: {
     sessionToken,
   };
 }
+
+export async function dbAuthGoogle(params: {
+  email: string;
+  name: string;
+  googleId: string;
+  governorate?: string;
+  stream?: "science_bio" | "science_math";
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  student?: StudentProfile;
+  attempts?: ExamAttempt[];
+  sessionToken?: string;
+}> {
+  const cleanEmail = params.email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@")) {
+    return { ok: false, error: "بريد جوجل غير صالح." };
+  }
+  const cleanName = params.name.trim() || cleanEmail.split("@")[0];
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  const sessionToken = createSessionToken();
+
+  const existing = db.students.find(
+    (s) => s.email && s.email.trim().toLowerCase() === cleanEmail
+  );
+
+  if (existing) {
+    existing.name = existing.name || cleanName;
+    existing.activeSessionToken = sessionToken;
+    const approvedPay = existing.phone
+      ? db.payments.some(
+          (p) =>
+            normalizeEgyptianPhone(p.phone) ===
+              normalizeEgyptianPhone(existing.phone) &&
+            p.status === "approved"
+        )
+      : false;
+    existing.isPremium = Boolean(existing.isPremium || approvedPay);
+    await writeFallbackDb(sb, db);
+
+    const attempts = db.attempts.filter((a) => a.studentId === existing.id);
+    const { pin: _p, ...safe } = existing;
+    void _p;
+    return {
+      ok: true,
+      student: { ...safe, pin: existing.pin ? "****" : undefined },
+      attempts,
+      sessionToken,
+    };
+  }
+
+  const newStu: StudentProfile = {
+    id: `gstu-${params.googleId.slice(0, 12) || Date.now()}`,
+    name: cleanName,
+    email: cleanEmail,
+    phone: "",
+    governorate: params.governorate || "القاهرة",
+    stream: params.stream || "science_bio",
+    isPremium: false,
+    activeSessionToken: sessionToken,
+    createdAt: new Date().toISOString(),
+  };
+  db.students.unshift(newStu);
+  await writeFallbackDb(sb, db);
+
+  return {
+    ok: true,
+    student: newStu,
+    attempts: [],
+    sessionToken,
+  };
+}

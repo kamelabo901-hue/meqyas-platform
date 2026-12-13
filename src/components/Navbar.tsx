@@ -167,7 +167,9 @@ export default function Navbar() {
                   </Link>
                 )}
 
-              {student?.phone ? (
+              {student &&
+              (student.phone ||
+                (student.email && !student.email.endsWith("@meqyas.local"))) ? (
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
