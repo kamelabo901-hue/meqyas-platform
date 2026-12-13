@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Crown,
   Gift,
   GraduationCap,
@@ -317,6 +318,20 @@ export default function ResultsDiagnosisPage() {
             <p className="text-4xl font-black">
               {attempt.score}
               <span className="text-lg text-slate-400">/{attempt.total}</span>
+            </p>
+            <p className="text-[11px] text-slate-300 font-bold mt-1 inline-flex items-center gap-1">
+              <Clock className="w-3 h-3 text-blue-300" />
+              <span>
+                الزمن:{" "}
+                <span dir="ltr">
+                  {String(Math.floor(attempt.timeTakenSeconds / 60)).padStart(
+                    2,
+                    "0"
+                  )}
+                  :
+                  {String(attempt.timeTakenSeconds % 60).padStart(2, "0")}
+                </span>
+              </span>
             </p>
           </div>
           <div className="text-left">
@@ -640,6 +655,19 @@ export default function ResultsDiagnosisPage() {
         </Link>
       </div>
 
+      {/* Direct CTA to test another subject toward the 3-subject forecast goal */}
+      {myTestedSubjectsCount < 3 && (
+        <Link
+          href="/"
+          className="block rounded-2xl bg-blue-50 hover:bg-blue-100 border-2 border-blue-200 p-4 text-center transition"
+        >
+          <p className="text-xs sm:text-sm font-black text-blue-950">
+            🎯 اختبر مادة تانية مجاناً الآن ({myTestedSubjectsCount}/٣ مواد لإظهار
+            مؤشر المجموع من ٣٢٠) ←
+          </p>
+        </Link>
+      )}
+
       {/* 2.5 Compact Governorate Top-3 Podium (Social Competition) */}
       <div className="bg-white rounded-3xl p-4 border-2 border-slate-200 shadow-sm">
         <div className="flex items-center justify-between mb-3">
@@ -790,21 +818,40 @@ export default function ResultsDiagnosisPage() {
                               {idx + 1}. <BidiText text={q.text} />
                             </p>
                           </div>
-                          <div className="mr-6 space-y-1 text-[11px]">
-                            {!isCorrect && (
-                              <p className="text-rose-600 font-bold">
-                                إجابتك:{" "}
-                                {studentAns !== undefined ? (
-                                  <BidiText text={q.options[studentAns]} />
-                                ) : (
-                                  "لم تُجب"
-                                )}
+                          <div className="mr-6 space-y-2 text-[11px]">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              {q.options.map((opt, optIdx) => {
+                                const isOptRight = optIdx === q.correctIndex;
+                                const isOptPicked = optIdx === studentAns;
+                                const optCls = isOptRight
+                                  ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-extrabold"
+                                  : isOptPicked && !isOptRight
+                                  ? "bg-rose-50 border-rose-300 text-rose-800 font-bold"
+                                  : "bg-white border-slate-200 text-slate-500 font-semibold";
+                                return (
+                                  <div
+                                    key={optIdx}
+                                    className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-1.5 ${optCls}`}
+                                  >
+                                    <span>
+                                      <BidiText text={opt} />
+                                    </span>
+                                    {isOptRight && (
+                                      <span className="text-[10px] shrink-0">✓</span>
+                                    )}
+                                    {isOptPicked && !isOptRight && (
+                                      <span className="text-[10px] shrink-0">✗</span>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            {studentAns === undefined && (
+                              <p className="text-slate-500 font-bold">
+                                — لم تُجب على هذا السؤال
                               </p>
                             )}
-                            <p className="text-emerald-700 font-extrabold">
-                              الصح: <BidiText text={q.options[q.correctIndex]} />
-                            </p>
-                            <p className="text-slate-600 bg-slate-50 p-2 rounded-lg">
+                            <p className="text-slate-700 bg-slate-50 p-2 rounded-lg font-semibold leading-relaxed">
                               💡 <BidiText text={q.explanation} />
                             </p>
                           </div>

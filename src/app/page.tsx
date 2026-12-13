@@ -20,6 +20,7 @@ import {
   captureIncomingReferralCode,
   getAllLessons,
   getCurrentStudent,
+  getFreeChosenChapter,
   getMyAttempts,
   getStudentRewardEntitlements,
   getSubjectChapters,
@@ -97,16 +98,23 @@ function HomeContent() {
 
   const subjects = SUBJECTS_META.filter((s) => s.streams.includes(stream));
   const subjectChapters = getSubjectChapters(subject);
+  const freeChosenForSubject = getFreeChosenChapter(subject);
   const activeChapter =
     subjectChapters.find((c) => c.chapterTitle === selectedChapter)
       ?.chapterTitle ||
+    freeChosenForSubject ||
     subjectChapters[0]?.chapterTitle ||
     "";
   const activeChapterIdx = subjectChapters.findIndex(
     (c) => c.chapterTitle === activeChapter
   );
+  const isChapterLocked = (chapterTitle: string) => {
+    if (isPremium) return false;
+    if (!freeChosenForSubject) return false; // Any 1 chapter of student's choice is free!
+    return freeChosenForSubject !== chapterTitle;
+  };
   const isSelectedChapterLocked =
-    examMode === "chapter" && !isPremium && activeChapterIdx > 0;
+    examMode === "chapter" && isChapterLocked(activeChapter);
   const latestLessonBreakdown = latestAttempt?.lessonBreakdown ?? [];
   const availableWeakLessonIds = latestAttempt?.weakestThreeLessonIds.slice(
     0,
@@ -178,8 +186,6 @@ function HomeContent() {
       </div>
 
       <div className="mx-auto max-w-xl px-4 sm:px-6">
-      <ContestCountdownBanner />
-
       {invited && (
         <div className="mb-5 rounded-xl border border-[#d6edc5] bg-[#f3ffe4] px-4 py-3 text-sm font-bold text-[#335f21]">
           صاحبك دعاك للتحدي. ابدأ الاختبار وشوف نتيجتك.
@@ -418,11 +424,15 @@ function HomeContent() {
               {examMode === "chapter" && subjectChapters.length > 0 && (
                 <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
                   <p className="text-[11px] font-black text-amber-950">
-                    اختار الباب اللي عايز تمتحن فيه بعمق (الباب ١ معاينة مجانية، باقي الأبواب VIP):
+                    {isPremium
+                      ? "اختار أي باب عايز تمتحن فيه بعمق (كل الأبواب مفتوحة VIP):"
+                      : freeChosenForSubject
+                      ? "اختار الباب اللي عايز تمتحن فيه (بابك المجاني مفتوح، وباقي الأبواب VIP):"
+                      : "اختار أي باب ذاكرته لتجربته مجاناً (باب واحد من اختيارك لكل مادة — باقي الأبواب VIP):"}
                   </p>
                   <div className="space-y-1.5">
-                    {subjectChapters.map((ch, idx) => {
-                      const locked = !isPremium && idx > 0;
+                    {subjectChapters.map((ch) => {
+                      const locked = isChapterLocked(ch.chapterTitle);
                       const picked = activeChapter === ch.chapterTitle;
                       return (
                         <button
@@ -552,6 +562,11 @@ function HomeContent() {
           )}
         </>
       )}
+
+      {/* Monthly Contest Banner placed cleanly AFTER primary diagnostic CTA */}
+      <div className="mt-6">
+        <ContestCountdownBanner />
+      </div>
 
       {/* Interactive 15-second Daily Exam Trap Hook */}
       <DailyTrapCard />

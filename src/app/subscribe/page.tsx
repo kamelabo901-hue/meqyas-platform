@@ -23,7 +23,6 @@ import {
   AdminSettings,
   getAdminSettings,
   getAllLessons,
-  getAllQuestions,
   getCurrentStudent,
   saveCurrentStudent,
   submitPaymentRequest,
@@ -104,7 +103,6 @@ function SubscribeFlow() {
     threeMonthsSeparate - settings.termPriceEgp
   );
 
-  const totalBankQuestions = getAllQuestions().length;
   const totalBankLessons = getAllLessons().length;
 
   const handleCopyDestination = async () => {
@@ -260,10 +258,10 @@ function SubscribeFlow() {
           </div>
           <div>
             <p className="text-xs font-black text-slate-900">
-              {totalBankQuestions} سؤال • {totalBankLessons} درس
+              بنك مصنّف بالباب والفخ (٦ مواد)
             </p>
             <p className="text-[11px] text-slate-500 font-semibold">
-              فيزياء، كيمياء، عربي، إنجليزي، أحياء ورياضيات
+              يُحدّث أسبوعياً بأفكار امتحانات الوزارة لدفعة ٢٠٢٧
             </p>
           </div>
         </div>
@@ -412,7 +410,7 @@ function SubscribeFlow() {
               </tr>
               <tr>
                 <td className="py-2.5 px-4">امتحان متخصص على كل باب</td>
-                <td className="py-2.5 px-4">الباب ١ معاينة فقط</td>
+                <td className="py-2.5 px-4">أي باب من اختيارك مجاناً</td>
                 <td className="py-2.5 px-4 text-emerald-700">كل الأبواب في الـ ٦ مواد</td>
               </tr>
               <tr>
@@ -734,9 +732,9 @@ function SubscribeFlow() {
           يوتيوب مجانية» — الفيديوهات ومحاكاة PhET أدوات مساعدة مجانية من
           أصحابها، أما قيمة اشتراك «مِقياس» الحقيقية فهي:{" "}
           <strong>
-            بنك من {totalBankQuestions} سؤال مصنف بالباب والدرس والفخ في ٦ مواد
-            + امتحانات متخصصة على كل باب لوحده + ملخصات «الزتونة وفخاخ الوزارة»
-            لـ {totalBankLessons} درس
+            تشخيص دقيق لكل باب ودرس + امتحانات متخصصة على كل باب لوحده + ملخصات
+            «الزتونة وفخاخ الوزارة» لـ {totalBankLessons} محطة علاجية + خطة إنقاذ
+            ٧ أيام + دفتر أخطاء تلقائي
           </strong>{" "}
           توفّرلك ساعات التوهان في المراجعة.
         </p>

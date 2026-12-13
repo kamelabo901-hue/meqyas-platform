@@ -23,6 +23,7 @@ const KEYS = {
   INCOMING_REF: "meqyas_incoming_ref_v1",
   REFERRED_FRIENDS: "meqyas_referred_friends_v1",
   SESSION_TOKEN: "meqyas_session_token_v1",
+  FREE_CHAPTERS: "meqyas_free_chapters_v1",
 };
 
 export interface AdminSettings {
@@ -147,6 +148,23 @@ export function saveSessionToken(token: string): void {
   safeWrite(KEYS.SESSION_TOKEN, token);
 }
 
+export function getFreeChosenChapter(subjectId: SubjectId): string | null {
+  const map = safeRead<Record<string, string>>(KEYS.FREE_CHAPTERS, {});
+  return map[subjectId] || null;
+}
+
+export function claimFreeChapterForSubject(
+  subjectId: SubjectId,
+  chapterTitle: string
+): void {
+  if (!chapterTitle) return;
+  const map = safeRead<Record<string, string>>(KEYS.FREE_CHAPTERS, {});
+  if (!map[subjectId]) {
+    map[subjectId] = chapterTitle;
+    safeWrite(KEYS.FREE_CHAPTERS, map);
+  }
+}
+
 export function logoutCurrentStudent(): void {
   if (typeof window === "undefined") return;
   try {
@@ -154,6 +172,7 @@ export function logoutCurrentStudent(): void {
     window.localStorage.removeItem(KEYS.SESSION_TOKEN);
     window.localStorage.removeItem(KEYS.ATTEMPTS);
     window.localStorage.removeItem(KEYS.REFERRED_FRIENDS);
+    window.localStorage.removeItem(KEYS.FREE_CHAPTERS);
     window.localStorage.removeItem("meqyas_gamification_v1");
     window.localStorage.removeItem("meqyas_study_plan_v1");
     window.localStorage.removeItem("meqyas_mistakes_v1");

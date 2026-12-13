@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  Flag,
   Phone,
   Play,
   Sparkles,
@@ -20,6 +21,7 @@ import { getSubjectMeta } from "@/data/curriculumIndex";
 import { evaluateDiagnosticExam } from "@/lib/diagnosticEngine";
 import {
   checkSubjectRetakeEligibility,
+  claimFreeChapterForSubject,
   ExamScope,
   fetchDuelSnapshot,
   generateReferralCode,
@@ -27,10 +29,10 @@ import {
   getAllQuestions,
   getCurrentStudent,
   getDiagnosticQuestionsForSubject,
+  getFreeChosenChapter,
   getIncomingReferralCode,
   getQuestionsForChapter,
   getQuestionsForDuel,
-  getSubjectChapters,
   saveCurrentStudent,
   saveExamAttempt,
 } from "@/lib/platformStore";
@@ -67,6 +69,7 @@ function ExamRunner() {
   const [duelSnap, setDuelSnap] = useState<DuelSnapshot | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>({});
   const [secondsLeft, setSecondsLeft] = useState(15 * 60);
   const [showLeadGate, setShowLeadGate] = useState(false);
   const [retakeGuard, setRetakeGuard] = useState<{
@@ -168,14 +171,16 @@ function ExamRunner() {
         }
       });
     } else if (chapterParam) {
-      const chapters = getSubjectChapters(subjectId);
-      const chIdx = chapters.findIndex((c) => c.chapterTitle === chapterParam);
-      if (!existing?.isPremium && chIdx > 0) {
+      const freeChosen = getFreeChosenChapter(subjectId);
+      if (!existing?.isPremium && freeChosen && freeChosen !== chapterParam) {
         setRetakeGuard({
           blocked: true,
           reason: "upgrade_vip",
         });
         return;
+      }
+      if (!existing?.isPremium && !freeChosen) {
+        claimFreeChapterForSubject(subjectId, chapterParam);
       }
       setRetakeGuard({ blocked: false });
       const chQs = getQuestionsForChapter(subjectId, chapterParam);
@@ -486,22 +491,77 @@ function ExamRunner() {
         </div>
       )}
 
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between gap-2 mb-3">
         <span className="text-xs font-extrabold text-slate-500">
           {subjectMeta?.name}
           {chapterParam ? ` (${chapterParam})` : ""} • سؤال {currentIndex + 1} من{" "}
           {questions.length}
         </span>
-        {currentIndex > 0 && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-            className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-slate-700"
+            onClick={() =>
+              setFlaggedIds((prev) => ({
+                ...prev,
+                [currentQuestion.id]: !prev[currentQuestion.id],
+              }))
+            }
+            className={`inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-lg border transition ${
+              flaggedIds[currentQuestion.id]
+                ? "bg-amber-100 text-amber-900 border-amber-300"
+                : "bg-white text-slate-500 border-slate-200 hover:border-amber-300"
+            }`}
           >
-            <ArrowRight className="w-3.5 h-3.5" />
-            <span>السابق</span>
+            <Flag className="w-3 h-3" />
+            <span>
+              {flaggedIds[currentQuestion.id] ? "مُعلّم للمراجعة" : "راجع لاحقاً"}
+            </span>
           </button>
-        )}
+
+          {currentIndex > 0 && (
+            <button
+              type="button"
+              onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+              className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800"
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+              <span>السابق</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Compact Free-Navigation Question Strip */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3 no-scrollbar">
+        {questions.map((q, idx) => {
+          const isCurrent = idx === currentIndex;
+          const isAnswered = answers[q.id] !== undefined;
+          const isFlagged = Boolean(flaggedIds[q.id]);
+          return (
+            <button
+              key={q.id}
+              type="button"
+              onClick={() => {
+                if (advanceTimeoutRef.current) {
+                  clearTimeout(advanceTimeoutRef.current);
+                }
+                setCurrentIndex(idx);
+              }}
+              aria-label={`سؤال ${idx + 1}`}
+              className={`w-7 h-7 rounded-lg text-[11px] font-black shrink-0 border transition ${
+                isCurrent
+                  ? "bg-blue-600 text-white border-blue-700 ring-2 ring-blue-200"
+                  : isFlagged
+                  ? "bg-amber-100 text-amber-900 border-amber-400"
+                  : isAnswered
+                  ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                  : "bg-white text-slate-500 border-slate-200 hover:border-slate-400"
+              }`}
+            >
+              {idx + 1}
+            </button>
+          );
+        })}
       </div>
 
       {/* Question Text + Optional SVG Diagram */}

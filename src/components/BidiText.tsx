@@ -5,18 +5,41 @@ import React from "react";
 const ARABIC_CHAR_RE = /[\u0600-\u06FF]/;
 
 /**
- * Matches pure Latin/chemical/physics/bracketed segments embedded inside Arabic prose,
- * while strictly leaving Arabic math expressions (like `ص = هـ^(3س)` or `س = ن²`) untouched in RTL:
+ * Matches pure Latin/chemical/physics/bracketed segments and multi-term equations
+ * embedded inside Arabic prose, while strictly leaving Arabic math expressions
+ * (like `ص = هـ^(3س)` or `س = ن²`) untouched in RTL.
  *
- * Examples matched:
- * - Equations: `H₂(g) + I₂(g) ⇌ 2HI(g)`, `N₂(g) + 3H₂(g) ⇌ 2NH₃(g), ΔH < 0`, `EMF_max = N·B·A·(2πf)`
+ * Key cases handled:
+ * - Multi-term equations with parenthesized RHS/LHS:
+ *   `I = (10 - 4) / (4 + 1 + 1) = 1 A`
+ *   `R₁ / R₂ = (L₁ / L₂)² = (A₂ / A₁)² = (r₂ / r₁)⁴`
+ *   `H₂(g) + I₂(g) ⇌ 2HI(g)`
+ * - Signed parenthesized numbers: `(+6)`, `(-2)`, `(+3)`, `(-1)`
  * - Electron configs & brackets: `[Ar] 3d⁹`, `[Ar] 4s¹ 3d¹⁰`, `[H₃O⁺]`
- * - Parenthesized symbols/states/formulas: `(I)`, `(H)`, `(A)`, `(s)`, `(l)`, `(g)`, `(aq)`, `(NH₃)`, `(Fe₃C)`, `(R₁ ÷ R₂)`
- * - Atomic numbers / ions / formulas: `₂₉Cu²⁺`, `CO₂`, `SO₂`, `CH₄`, `Fe₃O₄`, `H₂SO₄`, `Al(OH)₃`, `Mn²⁺`
+ * - Atomic numbers & ions: `₂₉Cu²⁺`, `CO₂`, `SO₂`, `CH₄`, `2Fe₂O₃·3H₂O`
  * - Units & values: `220V`, `0.4T`, `100√2 V`, `50Hz`, `10⁻¹⁴`
  */
-const LTR_SEGMENT_RE =
-  /(\[[^\[\]\u0600-\u06FF]*[A-Za-zΔλμρσητΩπ][^\[\]\u0600-\u06FF]*\](?:\s*(?:[0-9]+[spdf][¹²³⁰-⁹0-9]*|\([^()\u0600-\u06FF]+\)))*|\([^()\u0600-\u06FF]*[A-Za-zΔλμρσητΩπ][^()\u0600-\u06FF]*\)|(?:[₀-₉¹²³⁰-⁹]+|\d+(?:\.\d+)?\s*)?[A-Za-zΔλμρσητΩπ][A-Za-z0-9₀-₉¹²³⁰-⁹⁺⁻·_/^()=<>±√Ωπ°%:'"-]*(?:\s*(?:[+\-×÷=<>⇌→•·/]|(?:\([^()\u0600-\u06FF]+\)))\s*(?:[₀-₉¹²³⁰-⁹]+|\d+(?:\.\d+)?\s*)?[A-Za-z0-9ΔλμρσητΩπ₀-₉¹²³⁰-⁹⁺⁻·_/^()=<>±√Ωπ°%:'"-]+)*|\d+(?:\.\d+)?\s*(?:cm|mm|m\/s|m|kg|g|Ω|V|A|W|T|Hz|Wb|K|°C|M|mol)\b)/g;
+const ATOM =
+  "(?:\\([^()\\u0600-\\u06FF]+\\)(?:[¹²³⁰-⁹⁺⁻]+)?|\\[[^\\[\\]\\u0600-\\u06FF]+\\](?:[¹²³⁰-⁹⁺⁻]+)?|(?:[+\\-±√]?[₀-₉¹²³⁰-⁹]+|[+\\-±√]?\\d+(?:\\.\\d+)?\\s*)?[A-Za-zΔλμρσητΩπ][A-Za-z0-9₀-₉¹²³⁰-⁹⁺⁻·_/^()=<>±√Ωπ°%:'\"-]*|[+\\-±√]?\\d+(?:\\.\\d+)?(?:[¹²³⁰-⁹⁺⁻]+)?(?:\\s*(?:cm|mm|m\\/s|m|kg|g|Ω|V|A|W|T|Hz|Wb|K|°C|M|mol))?)";
+
+const OP = "(?:[+\\-×÷=<>⇌→•·/]|<=|>=|!=)";
+
+const LTR_SEGMENT_RE = new RegExp(
+  `(?!\\s)(?:` +
+    // 1. Electron config like [Ar] 4s¹ 3d¹⁰
+    `\\[[^\\[\\]\\u0600-\\u06FF]*[A-Za-zΔλμρσητΩπ][^\\[\\]\\u0600-\\u06FF]*\\](?:\\s*(?:[0-9]+[spdf][¹²³⁰-⁹0-9]*|\\([^()\\u0600-\\u06FF]+\\)))*` +
+    `|` +
+    // 2. Full equation or formula starting with a Latin/symbol/parenthesized/number atom + optional chained operators & atoms (including parenthesized RHS like I = (10 - 4) / (4 + 1 + 1))
+    `(?:[₀-₉¹²³⁰-⁹]+|\\d+(?:\\.\\d+)?\\s*)?[A-Za-zΔλμρσητΩπ][A-Za-z0-9₀-₉¹²³⁰-⁹⁺⁻·_/^()=<>±√Ωπ°%:'"-]*(?:\\s*${OP}\\s*${ATOM})*` +
+    `|` +
+    // 3. Parenthesized signed number or formula/symbol like (+6), (-2), (I), (NH₃), (Fe₃C), (pH = 4), (10 - 4) / (4 + 1 + 1)
+    `\\([^()\\u0600-\\u06FF]*(?:[A-Za-zΔλμρσητΩπ]|[+\\-]\\d|\\d\\s*[+\\-×÷/=]\\s*\\d)[^()\\u0600-\\u06FF]*\\)(?:[¹²³⁰-⁹⁺⁻]+)?(?:\\s*${OP}\\s*${ATOM})*` +
+    `|` +
+    // 4. Standalone numeric measurement with unit like 20cm, 5m/s, 0.4T, 220V
+    `\\d+(?:\\.\\d+)?\\s*(?:cm|mm|m\\/s|m|kg|g|Ω|V|A|W|T|Hz|Wb|K|°C|M|mol)\\b` +
+  `)`,
+  "g"
+);
 
 const LTR_ISOLATE_STYLE: React.CSSProperties = {
   direction: "ltr",
@@ -28,7 +51,7 @@ export function splitBidiSegments(
 ): Array<{ text: string; ltr: boolean }> {
   if (!text) return [];
 
-  // Pure non-Arabic text (formulas, English sentences, units) -> isolate whole string LTR
+  // Pure non-Arabic text (formulas, English sentences, negative numbers, units) -> isolate whole string LTR
   if (!ARABIC_CHAR_RE.test(text)) {
     return [{ text, ltr: true }];
   }
@@ -48,11 +71,12 @@ export function splitBidiSegments(
     }
 
     // Balance unmatched trailing ')' if '(' wasn't inside this match
-    const openCount = (raw.match(/\(/g) || []).length;
-    const closeCount = (raw.match(/\)/g) || []).length;
-    if (closeCount > openCount && raw.endsWith(")")) {
+    let openCount = (raw.match(/\(/g) || []).length;
+    let closeCount = (raw.match(/\)/g) || []).length;
+    while (closeCount > openCount && raw.endsWith(")")) {
       trailing = ")" + trailing;
       raw = raw.slice(0, -1);
+      closeCount--;
     }
 
     if (start > lastIdx) {
@@ -112,8 +136,6 @@ export default function BidiText({
         if (!seg.ltr) {
           return <React.Fragment key={i}>{seg.text}</React.Fragment>;
         }
-        // Prevent single chemical tokens like 2NH₃(g) or -2 from breaking across lines,
-        // while keeping long multi-term equations regular inline so they wrap naturally.
         const isShortAtomic = seg.text.length <= 14 && !seg.text.includes(" ");
         return (
           <span
