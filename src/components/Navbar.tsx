@@ -65,7 +65,8 @@ export default function Navbar() {
   const isFocusedLesson = pathname.startsWith("/remedial/");
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
+    <>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
       <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
         {isOnExam ? (
           <div className="flex items-center gap-2.5" aria-label="مقياس">
@@ -216,6 +217,7 @@ export default function Navbar() {
           </button>
         </div>
       )}
+      </header>
 
       <AuthModal
         open={authModalOpen}
@@ -226,6 +228,6 @@ export default function Navbar() {
           setKickedNotice(false);
         }}
       />
-    </header>
+    </>
   );
 }
