@@ -12,6 +12,7 @@ const SITE_URL =
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  manifest: "/manifest.json",
   title: "مِقياس | منصة مش بتشرح.. بتقيس",
   description:
     "تايه ومش عارف تبدأ منين؟ ٢٠ سؤال في ١٥ دقيقة يكشفولك أضعف ٣ دروس عندك وترتيبك الحقيقي في محافظتك (لطلاب ٣ ثانوي علمي علوم وعلمي رياضة).",

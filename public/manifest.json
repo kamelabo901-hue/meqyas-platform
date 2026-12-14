@@ -1,0 +1,19 @@
+{
+  "name": "مِقياس — ٣ ثانوي علمي",
+  "short_name": "مِقياس",
+  "description": "منصة مش بتشرح.. بتقيس! ٢٠ سؤال في ١٥ دقيقة يكشفولك أضعف ٣ دروس عندك وترتيبك في محافظتك.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8ef",
+  "theme_color": "#0b1628",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/brand-mascot.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
