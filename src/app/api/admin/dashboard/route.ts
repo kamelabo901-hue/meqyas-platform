@@ -3,6 +3,7 @@ import { isAdminAuthenticated } from "@/lib/adminAuth";
 import {
   dbAddCustomQuestions,
   dbGetAllAttempts,
+  dbGetContestRegistrations,
   dbGetPayments,
   dbGetPublicConfig,
   dbSaveLessonOverride,
@@ -17,15 +18,17 @@ export async function GET() {
     return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
   }
 
-  const [payments, attempts, config] = await Promise.all([
+  const [payments, attempts, config, contestRegistrations] = await Promise.all([
     dbGetPayments(),
     dbGetAllAttempts(),
     dbGetPublicConfig(),
+    dbGetContestRegistrations(),
   ]);
 
   return NextResponse.json({
     payments,
     attempts,
+    contestRegistrations,
     settings: config.settings,
     customQuestionsCount: config.customQuestions.length,
     storageMode: config.storageMode,

@@ -1118,6 +1118,14 @@ export async function dbUpdatePaymentStatus(
 }
 
 // --- Server-Side Contest Deduplication ---
+export async function dbGetContestRegistrations(): Promise<
+  ServerContestRegistration[]
+> {
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  return db.contestRegistrations || [];
+}
+
 export async function dbRegisterContest(
   reg: ServerContestRegistration
 ): Promise<{

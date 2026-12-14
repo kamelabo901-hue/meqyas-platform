@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Settings,
   ShieldCheck,
+  Trophy,
   Users,
   Video,
   XCircle,
@@ -82,11 +83,21 @@ export default function AdminDashboardPage() {
   const [storageMode, setStorageMode] = useState<"supabase" | "local">("local");
 
   const [tab, setTab] = useState<
-    "payments" | "lessons" | "questions" | "marketing" | "settings"
+    "payments" | "contest" | "lessons" | "questions" | "marketing" | "settings"
   >("payments");
 
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
+  const [contestRegs, setContestRegs] = useState<
+    Array<{
+      contestId: string;
+      fullName: string;
+      phone: string;
+      stream: string;
+      governorate: string;
+      registeredAt: string;
+    }>
+  >([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [totalQuestions, setTotalQuestions] = useState(0);
   const [settings, setSettings] = useState<AdminSettings | null>(null);
@@ -132,11 +143,20 @@ export default function AdminDashboardPage() {
         const data = (await res.json()) as {
           payments: PaymentRequest[];
           attempts: ExamAttempt[];
+          contestRegistrations?: Array<{
+            contestId: string;
+            fullName: string;
+            phone: string;
+            stream: string;
+            governorate: string;
+            registeredAt: string;
+          }>;
           settings: AdminSettings;
           storageMode: "supabase" | "local";
         };
         setPayments(data.payments || []);
         setAttempts(data.attempts || []);
+        setContestRegs(data.contestRegistrations || []);
         setSettings(data.settings);
         setStorageMode(data.storageMode);
       }
@@ -497,6 +517,11 @@ export default function AdminDashboardPage() {
       <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-6">
         {[
           { id: "payments", label: "طلبات الدفع والطلاب", icon: Users },
+          {
+            id: "contest",
+            label: `المسابقة (${contestRegs.length})`,
+            icon: Trophy,
+          },
           { id: "questions", label: "استيراد أسئلة تليجرام", icon: PlusCircle },
           { id: "lessons", label: "فيديوهات اليوتيوب وPhET", icon: Video },
           {
@@ -515,6 +540,7 @@ export default function AdminDashboardPage() {
                 setTab(
                   t.id as
                     | "payments"
+                    | "contest"
                     | "lessons"
                     | "questions"
                     | "marketing"
@@ -533,6 +559,85 @@ export default function AdminDashboardPage() {
           );
         })}
       </div>
+
+      {/* TAB: Contest Registrations */}
+      {tab === "contest" && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-black text-lg text-slate-900">
+                المسجلون في المسابقة الشهرية ({contestRegs.length} طالب)
+              </h2>
+              <p className="text-xs font-bold text-slate-500">
+                تقدر تصدّر قائمة الأرقام كملف Excel/CSV لتذكيرهم قبل موعد المسابقة بساعة.
+              </p>
+            </div>
+            {contestRegs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const header = "الاسم,رقم الواتساب,الشعبة,المحافظة,تاريخ التسجيل";
+                  const rows = contestRegs.map(
+                    (r) =>
+                      `"${r.fullName.replace(/"/g, '""')}","${r.phone}","${
+                        r.stream === "science_math" ? "علمي رياضة" : "علمي علوم"
+                      }","${r.governorate}","${r.registeredAt}"`
+                  );
+                  const csv = "\uFEFF" + [header, ...rows].join("\n");
+                  const blob = new Blob([csv], {
+                    type: "text/csv;charset=utf-8;",
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "meqyas-contest-registrations.csv";
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  showMessage("تم تحميل ملف المسجلين CSV بنجاح!");
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs"
+              >
+                تحميل CSV للإكسل
+              </button>
+            )}
+          </div>
+
+          {contestRegs.length === 0 ? (
+            <p className="text-sm text-slate-500 py-8 text-center">
+              لا يوجد مسجلون في المسابقة حتى الآن.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-right text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500 font-black">
+                    <th className="py-2.5 px-3">#</th>
+                    <th className="py-2.5 px-3">الاسم</th>
+                    <th className="py-2.5 px-3">الواتساب</th>
+                    <th className="py-2.5 px-3">الشعبة</th>
+                    <th className="py-2.5 px-3">المحافظة</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {contestRegs.map((r, i) => (
+                    <tr key={`${r.phone}-${i}`} className="font-bold text-slate-800">
+                      <td className="py-2.5 px-3 text-slate-400">{i + 1}</td>
+                      <td className="py-2.5 px-3">{r.fullName}</td>
+                      <td className="py-2.5 px-3" dir="ltr">
+                        {r.phone}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        {r.stream === "science_math" ? "علمي رياضة" : "علمي علوم"}
+                      </td>
+                      <td className="py-2.5 px-3">{r.governorate}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* TAB 1: Payments & Student Attempts */}
       {tab === "payments" && (
