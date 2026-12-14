@@ -40,6 +40,10 @@ export default function ProgressReportPage() {
   const [copiedParentMsg, setCopiedParentMsg] = useState(false);
   const [showParentModal, setShowParentModal] = useState(false);
   const [activeMistakesCount, setActiveMistakesCount] = useState(0);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+  const [reviewSent, setReviewSent] = useState(false);
+  const [reviewError, setReviewError] = useState("");
 
   useEffect(() => {
     setStudent(getCurrentStudent());
@@ -402,6 +406,85 @@ export default function ProgressReportPage() {
               <span>تفعيل الباقة الكاملة</span>
             </Link>
           </div>
+        )}
+      </div>
+
+      {/* Real Student Review Box (Helps build authentic Beta testimonials) */}
+      <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm space-y-3">
+        <h2 className="font-black text-base text-slate-900">
+          ⭐ شاركنا رأيك الصريح في «مِقياس»
+        </h2>
+        {reviewSent ? (
+          <p className="text-xs sm:text-sm font-black text-emerald-700 bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl">
+            ✓ شكراً لتقييمك الحقيقي! هيتم مراجعته ونشره عشان يساعد باقي طلاب دفعة ٢٠٢٧.
+          </p>
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setReviewError("");
+              if (reviewText.trim().length < 10) {
+                setReviewError("اكتب رأيك في سطر واحد على الأقل (١٠ حروف).");
+                return;
+              }
+              const res = await fetch("/api/public/sync", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "submit_review",
+                  review: {
+                    studentName: student?.name || attempts[0]?.studentName || "طالب ٣ ثانوي",
+                    governorate: student?.governorate || attempts[0]?.governorate || "القاهرة",
+                    stream: currentStream,
+                    rating: reviewRating,
+                    comment: reviewText.trim(),
+                  },
+                }),
+              });
+              const data = (await res.json()) as { ok?: boolean; error?: string };
+              if (!res.ok || !data.ok) {
+                setReviewError(data.error || "تعذر إرسال التقييم.");
+                return;
+              }
+              setReviewSent(true);
+            }}
+            className="space-y-3"
+          >
+            <div className="flex items-center gap-1.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setReviewRating(star)}
+                  className={`text-2xl transition ${
+                    star <= reviewRating ? "text-amber-400" : "text-slate-200"
+                  }`}
+                  aria-label={`تقييم ${star} من ٥`}
+                >
+                  ★
+                </button>
+              ))}
+              <span className="text-xs font-bold text-slate-500 mr-2">
+                ({reviewRating} / ٥)
+              </span>
+            </div>
+            <textarea
+              rows={2}
+              value={reviewText}
+              onChange={(e) => setReviewText(e.target.value)}
+              placeholder="إيه أكتر حاجة فادتك أو محتاجة تتحسن في مِقياس؟"
+              className="w-full rounded-2xl border-2 border-slate-200 p-3 text-xs sm:text-sm font-semibold focus:border-blue-600 focus:outline-none"
+            />
+            {reviewError && (
+              <p className="text-xs font-bold text-rose-600">{reviewError}</p>
+            )}
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-blue-700 text-white font-black text-xs transition"
+            >
+              إرسال رأيي الحقيقي
+            </button>
+          </form>
         )}
       </div>
 

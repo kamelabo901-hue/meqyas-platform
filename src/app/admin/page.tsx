@@ -83,11 +83,44 @@ export default function AdminDashboardPage() {
   const [storageMode, setStorageMode] = useState<"supabase" | "local">("local");
 
   const [tab, setTab] = useState<
-    "payments" | "contest" | "lessons" | "questions" | "marketing" | "settings"
+    | "payments"
+    | "contest"
+    | "beta"
+    | "lessons"
+    | "questions"
+    | "marketing"
+    | "settings"
   >("payments");
 
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
+  const [promoCodes, setPromoCodes] = useState<
+    Array<{
+      code: string;
+      label: string;
+      durationDays: number;
+      maxUses: number;
+      usedByIds: string[];
+      active: boolean;
+      createdAt: string;
+    }>
+  >([]);
+  const [reviews, setReviews] = useState<
+    Array<{
+      id: string;
+      studentName: string;
+      governorate: string;
+      stream: string;
+      rating: number;
+      comment: string;
+      status: "pending" | "approved" | "rejected";
+      createdAt: string;
+    }>
+  >([]);
+  const [newPromoCode, setNewPromoCode] = useState("MEQYAS-BETA2027");
+  const [newPromoLabel, setNewPromoLabel] = useState("جولة Beta (شهر VIP مجاني)");
+  const [newPromoDays, setNewPromoDays] = useState(30);
+  const [newPromoMaxUses, setNewPromoMaxUses] = useState(100);
   const [contestRegs, setContestRegs] = useState<
     Array<{
       contestId: string;
@@ -151,12 +184,16 @@ export default function AdminDashboardPage() {
             governorate: string;
             registeredAt: string;
           }>;
+          promoCodes?: typeof promoCodes;
+          reviews?: typeof reviews;
           settings: AdminSettings;
           storageMode: "supabase" | "local";
         };
         setPayments(data.payments || []);
         setAttempts(data.attempts || []);
         setContestRegs(data.contestRegistrations || []);
+        setPromoCodes(data.promoCodes || []);
+        setReviews(data.reviews || []);
         setSettings(data.settings);
         setStorageMode(data.storageMode);
       }
@@ -522,6 +559,11 @@ export default function AdminDashboardPage() {
             label: `المسابقة (${contestRegs.length})`,
             icon: Trophy,
           },
+          {
+            id: "beta",
+            label: `أكواد Beta والآراء (${reviews.filter((r) => r.status === "pending").length})`,
+            icon: ShieldCheck,
+          },
           { id: "questions", label: "استيراد أسئلة تليجرام", icon: PlusCircle },
           { id: "lessons", label: "فيديوهات اليوتيوب وPhET", icon: Video },
           {
@@ -541,6 +583,7 @@ export default function AdminDashboardPage() {
                   t.id as
                     | "payments"
                     | "contest"
+                    | "beta"
                     | "lessons"
                     | "questions"
                     | "marketing"
@@ -559,6 +602,218 @@ export default function AdminDashboardPage() {
           );
         })}
       </div>
+
+      {/* TAB: Beta VIP Promo Codes & Real Student Reviews */}
+      {tab === "beta" && (
+        <div className="space-y-6">
+          {/* Promo Codes Creator + List */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
+            <h2 className="font-black text-lg text-slate-900">
+              🎟️ إدارة أكواد دعوة Beta وتفعيل VIP المجاني
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <input
+                type="text"
+                dir="ltr"
+                value={newPromoCode}
+                onChange={(e) => setNewPromoCode(e.target.value.toUpperCase())}
+                placeholder="MEQYAS-BETA2027"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-black"
+              />
+              <input
+                type="text"
+                value={newPromoLabel}
+                onChange={(e) => setNewPromoLabel(e.target.value)}
+                placeholder="وصف الكود"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+              />
+              <input
+                type="number"
+                value={newPromoDays}
+                onChange={(e) => setNewPromoDays(Number(e.target.value) || 30)}
+                placeholder="عدد الأيام (30)"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  value={newPromoMaxUses}
+                  onChange={(e) =>
+                    setNewPromoMaxUses(Number(e.target.value) || 50)
+                  }
+                  placeholder="الحد الأقصى"
+                  className="w-24 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch("/api/admin/dashboard", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "create_promo",
+                        promo: {
+                          code: newPromoCode,
+                          label: newPromoLabel,
+                          durationDays: newPromoDays,
+                          maxUses: newPromoMaxUses,
+                        },
+                      }),
+                    });
+                    const d = (await res.json()) as {
+                      ok?: boolean;
+                      error?: string;
+                    };
+                    if (!res.ok || !d.ok) {
+                      showMessage(d.error || "تعذر إنشاء الكود");
+                      return;
+                    }
+                    showMessage(`تم إنشاء الكود ${newPromoCode} بنجاح!`);
+                    loadDashboardFromServer();
+                  }}
+                  className="flex-1 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs"
+                >
+                  إنشاء كود
+                </button>
+              </div>
+            </div>
+
+            {promoCodes.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                لسه مفيش أكواد — اضغط «إنشاء كود» عشان تعمل كود جولة Beta (١٠٠ طالب لمدة ٣٠ يوم) وتوزعه!
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {promoCodes.map((p) => (
+                  <div
+                    key={p.code}
+                    className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <span
+                        className="font-black text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200 ml-2"
+                        dir="ltr"
+                      >
+                        {p.code}
+                      </span>
+                      <span className="font-bold text-slate-700">{p.label}</span>
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        المدة: {p.durationDays} يوم • المستخدم:{" "}
+                        <strong>
+                          {p.usedByIds.length} / {p.maxUses}
+                        </strong>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch("/api/admin/dashboard", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "toggle_promo",
+                            promoCode: p.code,
+                            promoActive: !p.active,
+                          }),
+                        });
+                        loadDashboardFromServer();
+                      }}
+                      className={`px-3 py-1.5 rounded-xl font-black text-xs ${
+                        p.active
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-slate-200 text-slate-600"
+                      }`}
+                    >
+                      {p.active ? "مفعّل ✓ (اضغط للإيقاف)" : "متوقف (اضغط للتفعيل)"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Real Student Reviews Moderation */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
+            <h2 className="font-black text-lg text-slate-900">
+              ⭐ مراجعة واعتماد آراء الطلاب الحقيقية ({reviews.length})
+            </h2>
+            {reviews.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                لا توجد تقييمات واردة من الطلاب بعد.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {reviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="font-black text-slate-900">
+                          {rev.studentName}
+                        </span>
+                        <span className="text-slate-500 font-bold">
+                          ({rev.stream} • {rev.governorate})
+                        </span>
+                        <span className="text-amber-500 font-black">
+                          {"★".repeat(rev.rating)}
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold text-slate-700">
+                        «{rev.comment}»
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {rev.status !== "approved" && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch("/api/admin/dashboard", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "update_review",
+                                reviewId: rev.id,
+                                reviewStatus: "approved",
+                              }),
+                            });
+                            showMessage("تم نشر رأي الطالب على صفحة الاشتراك ✓");
+                            loadDashboardFromServer();
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black text-xs"
+                        >
+                          نشر الرأي ✓
+                        </button>
+                      )}
+                      {rev.status !== "rejected" && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch("/api/admin/dashboard", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "update_review",
+                                reviewId: rev.id,
+                                reviewStatus: "rejected",
+                              }),
+                            });
+                            loadDashboardFromServer();
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 font-black text-xs"
+                        >
+                          إخفاء
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* TAB: Contest Registrations */}
       {tab === "contest" && (

@@ -62,6 +62,21 @@ function SubscribeFlow() {
   const [submitted, setSubmitted] = useState(false);
   const [isPremium, setIsPremium] = useState(false);
   const [checkingVip, setCheckingVip] = useState(false);
+  const [promoCodeInput, setPromoCodeInput] = useState("");
+  const [promoMsg, setPromoMsg] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
+  const [redeemingPromo, setRedeemingPromo] = useState(false);
+  const [approvedReviews, setApprovedReviews] = useState<
+    Array<{
+      id: string;
+      studentName: string;
+      governorate: string;
+      stream: string;
+      rating: number;
+      comment: string;
+    }>
+  >([]);
 
   useEffect(() => {
     setSettings(getAdminSettings());
@@ -77,6 +92,14 @@ function SubscribeFlow() {
       setSettings(getAdminSettings());
       if (res?.isPremium) setIsPremium(true);
     });
+    fetch("/api/public/sync", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.approvedReviews && Array.isArray(d.approvedReviews)) {
+          setApprovedReviews(d.approvedReviews);
+        }
+      })
+      .catch(() => {});
     trackEvent("subscribe_view", { reason: reason || "direct" });
   }, [reason]);
 
@@ -452,6 +475,138 @@ function SubscribeFlow() {
           </table>
         </div>
       </div>
+
+      {/* Beta / Gift Promo Code Instant Activation */}
+      <div className="bg-indigo-50/70 rounded-3xl p-5 border-2 border-indigo-200 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm sm:text-base font-black text-indigo-950">
+            🎟️ معاك كود دعوة Beta أو كود تفعيل VIP؟
+          </h2>
+          <span className="text-[11px] font-black text-indigo-700 bg-white px-2.5 py-0.5 rounded-full border border-indigo-200">
+            تفعيل فوري
+          </span>
+        </div>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const stu = getCurrentStudent();
+            if (!stu || (!stu.phone && (!stu.email || stu.email.endsWith("@meqyas.local")))) {
+              setPromoMsg({
+                ok: false,
+                text: "سجّل دخولك أولاً من زر «دخول» فوق (بجوجل أو برقمك + كود سري) ثم فعّل الكود!",
+              });
+              return;
+            }
+            setRedeemingPromo(true);
+            setPromoMsg(null);
+            try {
+              const sessionToken =
+                typeof window !== "undefined"
+                  ? window.localStorage.getItem("meqyas_session_token_v1") || ""
+                  : "";
+              const res = await fetch("/api/public/sync", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "redeem_promo",
+                  promo: {
+                    code: promoCodeInput.trim(),
+                    studentId: stu.id,
+                    phone: stu.phone,
+                    email: stu.email,
+                    sessionToken,
+                  },
+                }),
+              });
+              const data = (await res.json()) as {
+                ok?: boolean;
+                error?: string;
+                vipExpiresAt?: string;
+              };
+              if (!res.ok || !data.ok) {
+                setPromoMsg({
+                  ok: false,
+                  text: data.error || "الكود غير صحيح أو منتهي.",
+                });
+                return;
+              }
+              saveCurrentStudent({
+                ...stu,
+                isPremium: true,
+                vipExpiresAt: data.vipExpiresAt,
+              });
+              setIsPremium(true);
+              setPromoMsg({
+                ok: true,
+                text: "🎉 مبروك! تم تفعيل اشتراك VIP على حسابك فوراً!",
+              });
+              window.dispatchEvent(new Event("meqyas-auth-change"));
+            } finally {
+              setRedeemingPromo(false);
+            }
+          }}
+          className="flex flex-col sm:flex-row gap-2"
+        >
+          <input
+            type="text"
+            dir="ltr"
+            value={promoCodeInput}
+            onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+            placeholder="مثال: MEQYAS-BETA2027"
+            className="flex-1 rounded-xl border-2 border-indigo-200 bg-white px-3.5 py-2.5 text-sm font-black tracking-wider text-center sm:text-left focus:border-indigo-600 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={redeemingPromo || promoCodeInput.trim().length < 4}
+            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black text-xs sm:text-sm transition whitespace-nowrap"
+          >
+            {redeemingPromo ? "جاري التفعيل..." : "تفعيل الكود الآن"}
+          </button>
+        </form>
+        {promoMsg && (
+          <p
+            className={`text-xs font-extrabold ${
+              promoMsg.ok ? "text-emerald-700" : "text-rose-700"
+            }`}
+          >
+            {promoMsg.text}
+          </p>
+        )}
+      </div>
+
+      {/* Real Approved Student Reviews (Only shown when real approved reviews exist!) */}
+      {approvedReviews.length > 0 && (
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+          <h2 className="text-base sm:text-lg font-black text-slate-900">
+            آراء طلاب ٣ ثانوي حقيقيين جربوا «مِقياس» ({approvedReviews.length})
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {approvedReviews.slice(0, 6).map((rev) => (
+              <div
+                key={rev.id}
+                className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-black text-slate-900">
+                      {rev.studentName}
+                    </p>
+                    <p className="text-[11px] font-bold text-slate-500">
+                      {rev.stream} • {rev.governorate}
+                    </p>
+                  </div>
+                  <span className="text-xs font-black text-amber-500">
+                    {"★".repeat(rev.rating)}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-700 font-semibold leading-relaxed">
+                  «{rev.comment}»
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Frequently Asked Questions (FAQ) right above Payment */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3">

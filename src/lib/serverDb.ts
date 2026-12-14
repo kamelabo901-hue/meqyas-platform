@@ -75,12 +75,35 @@ export interface ServerContestRegistration {
   registeredAt: string;
 }
 
+export interface ServerPromoCode {
+  code: string;
+  label: string;
+  durationDays: number;
+  maxUses: number;
+  usedByIds: string[];
+  active: boolean;
+  createdAt: string;
+}
+
+export interface ServerStudentReview {
+  id: string;
+  studentName: string;
+  governorate: string;
+  stream: string;
+  rating: number;
+  comment: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+}
+
 interface LocalDbShape {
   students: StudentProfile[];
   referrals: ReferralRecord[];
   attempts: ExamAttempt[];
   payments: PaymentRequest[];
   contestRegistrations: ServerContestRegistration[];
+  promoCodes: ServerPromoCode[];
+  reviews: ServerStudentReview[];
   settings: ServerSettings;
   customQuestions: Question[];
   lessonOverrides: Record<string, Partial<Lesson>>;
@@ -92,6 +115,8 @@ const DEFAULT_LOCAL_DB: LocalDbShape = {
   attempts: [],
   payments: [],
   contestRegistrations: [],
+  promoCodes: [],
+  reviews: [],
   settings: DEFAULT_SERVER_SETTINGS,
   customQuestions: [],
   lessonOverrides: {},
@@ -145,6 +170,8 @@ function normalizeDbShape(parsed?: Partial<LocalDbShape> | null): LocalDbShape {
       ...c,
       phone: normalizeEgyptianPhone(c.phone) || c.phone,
     })),
+    promoCodes: parsed?.promoCodes || [],
+    reviews: parsed?.reviews || [],
     settings: sanitizeServerSettings(parsed?.settings),
     customQuestions: parsed?.customQuestions || [],
     lessonOverrides: parsed?.lessonOverrides || {},
@@ -1380,4 +1407,168 @@ export async function dbAuthGoogle(params: {
     attempts: [],
     sessionToken,
   };
+}
+
+// --- Beta VIP Promo Codes ---
+export async function dbGetPromoCodes(): Promise<ServerPromoCode[]> {
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  return db.promoCodes || [];
+}
+
+export async function dbCreatePromoCode(params: {
+  code: string;
+  label: string;
+  durationDays: number;
+  maxUses: number;
+}): Promise<{ ok: boolean; error?: string; promo?: ServerPromoCode }> {
+  const cleanCode = params.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  if (cleanCode.length < 4) {
+    return { ok: false, error: "الكود لازم يكون ٤ حروف/أرقام على الأقل." };
+  }
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  if (db.promoCodes.some((p) => p.code === cleanCode)) {
+    return { ok: false, error: "الكود ده موجود بالفعل." };
+  }
+  const promo: ServerPromoCode = {
+    code: cleanCode,
+    label: params.label.trim() || "دعوة Beta VIP",
+    durationDays: Math.max(1, Math.min(365, Number(params.durationDays) || 30)),
+    maxUses: Math.max(1, Math.min(5000, Number(params.maxUses) || 50)),
+    usedByIds: [],
+    active: true,
+    createdAt: new Date().toISOString(),
+  };
+  db.promoCodes.unshift(promo);
+  await writeFallbackDb(sb, db);
+  return { ok: true, promo };
+}
+
+export async function dbTogglePromoCode(code: string, active: boolean): Promise<void> {
+  const cleanCode = code.trim().toUpperCase();
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  const target = db.promoCodes.find((p) => p.code === cleanCode);
+  if (target) {
+    target.active = active;
+    await writeFallbackDb(sb, db);
+  }
+}
+
+export async function dbRedeemPromoCode(params: {
+  code: string;
+  studentId: string;
+  phone?: string;
+  email?: string;
+  sessionToken?: string;
+}): Promise<{ ok: boolean; error?: string; vipExpiresAt?: string }> {
+  const cleanCode = (params.code || "").trim().toUpperCase();
+  if (!cleanCode) {
+    return { ok: false, error: "اكتب كود التفعيل أولاً." };
+  }
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  const promo = db.promoCodes.find((p) => p.code === cleanCode && p.active);
+  if (!promo) {
+    return { ok: false, error: "كود التفعيل غير صحيح أو غير مفعّل." };
+  }
+  if (promo.usedByIds.length >= promo.maxUses) {
+    return { ok: false, error: "عذراً، الكود ده وصل للحد الأقصى من الاستخدام." };
+  }
+
+  const cleanPhone = params.phone ? normalizeEgyptianPhone(params.phone) : "";
+  const cleanEmail = (params.email || "").trim().toLowerCase();
+  const stu = db.students.find(
+    (s) =>
+      (params.studentId && s.id === params.studentId) ||
+      (cleanPhone && normalizeEgyptianPhone(s.phone) === cleanPhone) ||
+      (cleanEmail &&
+        !cleanEmail.endsWith("@meqyas.local") &&
+        s.email?.toLowerCase() === cleanEmail)
+  );
+  if (!stu) {
+    return {
+      ok: false,
+      error: "سجّل دخولك أولاً (بجوجل أو برقمك + الكود السري) عشان نفعّل الـ VIP على حسابك.",
+    };
+  }
+  if (
+    stu.activeSessionToken &&
+    params.sessionToken &&
+    stu.activeSessionToken !== params.sessionToken
+  ) {
+    return { ok: false, error: "انتهت جلستك — سجّل دخول مرة أخرى." };
+  }
+  if (promo.usedByIds.includes(stu.id)) {
+    return { ok: false, error: "استخدمت الكود ده على حسابك بالفعل!" };
+  }
+
+  const nowMs = Date.now();
+  const currentExpMs = stu.vipExpiresAt ? new Date(stu.vipExpiresAt).getTime() : 0;
+  const baseMs = currentExpMs > nowMs ? currentExpMs : nowMs;
+  const newExp = new Date(
+    baseMs + promo.durationDays * 24 * 60 * 60 * 1000
+  ).toISOString();
+
+  stu.isPremium = true;
+  stu.vipExpiresAt = newExp;
+  promo.usedByIds.push(stu.id);
+  await writeFallbackDb(sb, db);
+  return { ok: true, vipExpiresAt: newExp };
+}
+
+// --- Real Verified Student Reviews ---
+export async function dbGetReviews(
+  onlyApproved = false
+): Promise<ServerStudentReview[]> {
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  const all = db.reviews || [];
+  return onlyApproved ? all.filter((r) => r.status === "approved") : all;
+}
+
+export async function dbSubmitReview(params: {
+  studentName: string;
+  governorate: string;
+  stream: string;
+  rating: number;
+  comment: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const name = params.studentName.trim();
+  const comment = params.comment.trim();
+  const rating = Math.max(1, Math.min(5, Math.round(Number(params.rating) || 5)));
+  if (name.length < 2 || comment.length < 10) {
+    return {
+      ok: false,
+      error: "اكتب اسمك ورأيك بوضوح (١٠ حروف على الأقل).",
+    };
+  }
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  db.reviews.unshift({
+    id: `rev-${Date.now()}`,
+    studentName: name.slice(0, 60),
+    governorate: (params.governorate || "القاهرة").slice(0, 40),
+    stream: params.stream === "science_math" ? "علمي رياضة" : "علمي علوم",
+    rating,
+    comment: comment.slice(0, 320),
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  });
+  await writeFallbackDb(sb, db);
+  return { ok: true };
+}
+
+export async function dbUpdateReviewStatus(
+  reviewId: string,
+  status: "approved" | "rejected"
+): Promise<void> {
+  const sb = getSupabaseAdmin();
+  const db = await readFallbackDb(sb);
+  const target = db.reviews.find((r) => r.id === reviewId);
+  if (target) {
+    target.status = status;
+    await writeFallbackDb(sb, db);
+  }
 }

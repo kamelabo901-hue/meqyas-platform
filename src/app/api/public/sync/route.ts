@@ -9,11 +9,14 @@ import {
   dbGetDuelSnapshot,
   dbGetFullAttemptById,
   dbGetPublicConfig,
+  dbGetReviews,
   dbGetStudentReferralStats,
   dbRecordReferralIfEligible,
   dbRecoverStudentByPhone,
+  dbRedeemPromoCode,
   dbRegisterContest,
   dbSaveAttempt,
+  dbSubmitReview,
   dbUpsertStudent,
   ServerContestRegistration,
   verifySupabaseGoogleToken,
@@ -66,20 +69,22 @@ export async function GET(req: Request) {
   const referralCode = searchParams.get("referralCode") || "";
   const sessionToken = searchParams.get("sessionToken") || "";
 
-  const [config, attempts, vipCheck, referralStats] = await Promise.all([
-    dbGetPublicConfig(),
-    dbGetAllAttempts(),
-    studentId || phone
-      ? dbCheckStudentVip(studentId, phone, sessionToken)
-      : Promise.resolve({ isPremium: false, sessionKicked: false }),
-    studentId || phone || referralCode
-      ? dbGetStudentReferralStats(studentId, phone, referralCode)
-      : Promise.resolve({
-          referralCode: "",
-          successfulReferrals: 0,
-          referredFriends: [],
-        }),
-  ]);
+  const [config, attempts, vipCheck, referralStats, approvedReviews] =
+    await Promise.all([
+      dbGetPublicConfig(),
+      dbGetAllAttempts(),
+      studentId || phone
+        ? dbCheckStudentVip(studentId, phone, sessionToken)
+        : Promise.resolve({ isPremium: false, sessionKicked: false }),
+      studentId || phone || referralCode
+        ? dbGetStudentReferralStats(studentId, phone, referralCode)
+        : Promise.resolve({
+            referralCode: "",
+            successfulReferrals: 0,
+            referredFriends: [],
+          }),
+      dbGetReviews(true),
+    ]);
 
   const rankingAttempts = attempts.map((a) => ({
     id: a.id,
@@ -104,6 +109,7 @@ export async function GET(req: Request) {
     isPremium: vipCheck.isPremium,
     sessionKicked: vipCheck.sessionKicked,
     referralStats,
+    approvedReviews,
     storageMode: config.storageMode,
   });
 }
@@ -117,11 +123,27 @@ export async function POST(req: Request) {
         | "contest_register"
         | "auth_login"
         | "auth_register"
-        | "auth_google";
+        | "auth_google"
+        | "redeem_promo"
+        | "submit_review";
       student?: StudentProfile;
       attempt?: ExamAttempt;
       payment?: PaymentRequest;
       contestRegistration?: ServerContestRegistration;
+      promo?: {
+        code?: string;
+        studentId?: string;
+        phone?: string;
+        email?: string;
+        sessionToken?: string;
+      };
+      review?: {
+        studentName?: string;
+        governorate?: string;
+        stream?: string;
+        rating?: number;
+        comment?: string;
+      };
       auth?: {
         name?: string;
         phone?: string;
@@ -232,6 +254,45 @@ export async function POST(req: Request) {
       return NextResponse.json(result, {
         status: result.ok ? 200 : result.duplicate ? 409 : 400,
       });
+    }
+
+    if (body.action === "redeem_promo" && body.promo) {
+      const rateKey = `promo:${ip}`;
+      const limit = checkRateLimit(rateKey, 5, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { ok: false, error: "محاولات كثيرة — استنى شوية وجرّب تاني." },
+          { status: 429 }
+        );
+      }
+      const result = await dbRedeemPromoCode({
+        code: body.promo.code || "",
+        studentId: body.promo.studentId || "",
+        phone: body.promo.phone,
+        email: body.promo.email,
+        sessionToken: body.promo.sessionToken,
+      });
+      if (result.ok) resetRateLimit(rateKey);
+      return NextResponse.json(result, { status: result.ok ? 200 : 400 });
+    }
+
+    if (body.action === "submit_review" && body.review) {
+      const rateKey = `review:${ip}`;
+      const limit = checkRateLimit(rateKey, 3, 60 * 60 * 1000);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { ok: false, error: "تم استلام تقييمك مسبقاً — شكراً لك!" },
+          { status: 429 }
+        );
+      }
+      const result = await dbSubmitReview({
+        studentName: body.review.studentName || "",
+        governorate: body.review.governorate || "القاهرة",
+        stream: body.review.stream || "science_bio",
+        rating: body.review.rating || 5,
+        comment: body.review.comment || "",
+      });
+      return NextResponse.json(result, { status: result.ok ? 200 : 400 });
     }
 
     return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });

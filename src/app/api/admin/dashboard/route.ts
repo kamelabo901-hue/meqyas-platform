@@ -2,13 +2,18 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import {
   dbAddCustomQuestions,
+  dbCreatePromoCode,
   dbGetAllAttempts,
   dbGetContestRegistrations,
   dbGetPayments,
+  dbGetPromoCodes,
   dbGetPublicConfig,
+  dbGetReviews,
   dbSaveLessonOverride,
   dbSaveSettings,
+  dbTogglePromoCode,
   dbUpdatePaymentStatus,
+  dbUpdateReviewStatus,
   ServerSettings,
 } from "@/lib/serverDb";
 import { Lesson, Question } from "@/types/platform";
@@ -18,17 +23,22 @@ export async function GET() {
     return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
   }
 
-  const [payments, attempts, config, contestRegistrations] = await Promise.all([
-    dbGetPayments(),
-    dbGetAllAttempts(),
-    dbGetPublicConfig(),
-    dbGetContestRegistrations(),
-  ]);
+  const [payments, attempts, config, contestRegistrations, promoCodes, reviews] =
+    await Promise.all([
+      dbGetPayments(),
+      dbGetAllAttempts(),
+      dbGetPublicConfig(),
+      dbGetContestRegistrations(),
+      dbGetPromoCodes(),
+      dbGetReviews(false),
+    ]);
 
   return NextResponse.json({
     payments,
     attempts,
     contestRegistrations,
+    promoCodes,
+    reviews,
     settings: config.settings,
     customQuestionsCount: config.customQuestions.length,
     storageMode: config.storageMode,
@@ -49,7 +59,31 @@ export async function POST(req: Request) {
       questions?: Question[];
       lessonId?: string;
       patch?: Partial<Lesson>;
+      promo?: { code: string; label: string; durationDays: number; maxUses: number };
+      promoCode?: string;
+      promoActive?: boolean;
+      reviewId?: string;
+      reviewStatus?: "approved" | "rejected";
     };
+
+    if (body.action === "create_promo" && body.promo) {
+      const res = await dbCreatePromoCode(body.promo);
+      return NextResponse.json(res, { status: res.ok ? 200 : 400 });
+    }
+
+    if (
+      body.action === "toggle_promo" &&
+      body.promoCode &&
+      typeof body.promoActive === "boolean"
+    ) {
+      await dbTogglePromoCode(body.promoCode, body.promoActive);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.action === "update_review" && body.reviewId && body.reviewStatus) {
+      await dbUpdateReviewStatus(body.reviewId, body.reviewStatus);
+      return NextResponse.json({ ok: true });
+    }
 
     if (body.action === "update_payment" && body.paymentId && body.status) {
       await dbUpdatePaymentStatus(body.paymentId, body.status);
