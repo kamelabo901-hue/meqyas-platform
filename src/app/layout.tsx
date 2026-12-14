@@ -7,10 +7,14 @@ const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "";
 const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || "";
 const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://meqyas-platform.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "مِقياس | منصة مش بتشرح.. بتقيس",
   description:
-    "تايه ومش عارف تبدأ منين؟ ٢٠ سؤال في ١٥ دقيقة يكشفولك أضعف ٣ دروس عندك وترتيبك الحقيقي في محافظتك.",
+    "تايه ومش عارف تبدأ منين؟ ٢٠ سؤال في ١٥ دقيقة يكشفولك أضعف ٣ دروس عندك وترتيبك الحقيقي في محافظتك (لطلاب ٣ ثانوي علمي علوم وعلمي رياضة).",
   icons: {
     icon: "/brand-mascot.jpg",
     apple: "/brand-mascot.jpg",

@@ -6,6 +6,7 @@ import {
   dbCheckStudentVip,
   dbCreatePaymentRequest,
   dbGetAllAttempts,
+  dbGetContestRegistrations,
   dbGetDuelSnapshot,
   dbGetFullAttemptById,
   dbGetPublicConfig,
@@ -69,22 +70,29 @@ export async function GET(req: Request) {
   const referralCode = searchParams.get("referralCode") || "";
   const sessionToken = searchParams.get("sessionToken") || "";
 
-  const [config, attempts, vipCheck, referralStats, approvedReviews] =
-    await Promise.all([
-      dbGetPublicConfig(),
-      dbGetAllAttempts(),
-      studentId || phone
-        ? dbCheckStudentVip(studentId, phone, sessionToken)
-        : Promise.resolve({ isPremium: false, sessionKicked: false }),
-      studentId || phone || referralCode
-        ? dbGetStudentReferralStats(studentId, phone, referralCode)
-        : Promise.resolve({
-            referralCode: "",
-            successfulReferrals: 0,
-            referredFriends: [],
-          }),
-      dbGetReviews(true),
-    ]);
+  const [
+    config,
+    attempts,
+    vipCheck,
+    referralStats,
+    approvedReviews,
+    contestRegs,
+  ] = await Promise.all([
+    dbGetPublicConfig(),
+    dbGetAllAttempts(),
+    studentId || phone
+      ? dbCheckStudentVip(studentId, phone, sessionToken)
+      : Promise.resolve({ isPremium: false, sessionKicked: false }),
+    studentId || phone || referralCode
+      ? dbGetStudentReferralStats(studentId, phone, referralCode)
+      : Promise.resolve({
+          referralCode: "",
+          successfulReferrals: 0,
+          referredFriends: [],
+        }),
+    dbGetReviews(true),
+    dbGetContestRegistrations(),
+  ]);
 
   const rankingAttempts = attempts.map((a) => ({
     id: a.id,
@@ -110,6 +118,7 @@ export async function GET(req: Request) {
     sessionKicked: vipCheck.sessionKicked,
     referralStats,
     approvedReviews,
+    contestRegisteredCount: contestRegs.length,
     storageMode: config.storageMode,
   });
 }

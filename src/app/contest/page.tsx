@@ -171,6 +171,7 @@ export default function ContestPage() {
   const [mySubmission, setMySubmission] = useState<ContestSubmission | null>(
     null
   );
+  const [realRegisteredCount, setRealRegisteredCount] = useState(0);
 
   // Live Contest Exam Runner State
   const [inExam, setInExam] = useState(false);
@@ -203,6 +204,14 @@ export default function ContestPage() {
     const t = setInterval(updateClock, 1000);
 
     const stu = getCurrentStudent();
+    fetch("/api/public/sync", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (typeof d?.contestRegisteredCount === "number") {
+          setRealRegisteredCount(d.contestRegisteredCount);
+        }
+      })
+      .catch(() => {});
     if (stu) {
       setFullName(stu.name === "طالب مِقياس" ? "" : stu.name);
       setPhone(stu.phone || "");
@@ -505,6 +514,11 @@ export default function ContestPage() {
               ? "مشاركة مجانية مفتوحة"
               : "حصرية لمشتركي VIP"}
           </span>
+          {realRegisteredCount >= 25 && (
+            <span className="text-xs font-black bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 rounded-full text-emerald-200">
+              👥 سجل حتى الآن {realRegisteredCount} طالب فعلي
+            </span>
+          )}
         </div>
 
         <div>

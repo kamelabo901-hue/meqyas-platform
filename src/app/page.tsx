@@ -43,6 +43,16 @@ function HomeContent() {
   const [unlockedWeakLessonsCount, setUnlockedWeakLessonsCount] = useState(1);
   const [showNewDiagnostic, setShowNewDiagnostic] = useState(false);
   const [invited, setInvited] = useState(false);
+  const [approvedReviews, setApprovedReviews] = useState<
+    Array<{
+      id: string;
+      studentName: string;
+      governorate: string;
+      stream: string;
+      rating: number;
+      comment: string;
+    }>
+  >([]);
 
   useEffect(() => {
     const saved = getCurrentStudent();
@@ -93,6 +103,15 @@ function HomeContent() {
     ) {
       setSubject(qSub);
     }
+
+    fetch("/api/public/sync", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.approvedReviews && Array.isArray(d.approvedReviews)) {
+          setApprovedReviews(d.approvedReviews);
+        }
+      })
+      .catch(() => {});
     setShowNewDiagnostic(Boolean(qSub || qRef || qGov || qStream));
   }, [searchParams]);
 
@@ -570,6 +589,40 @@ function HomeContent() {
 
       {/* Interactive 15-second Daily Exam Trap Hook */}
       <DailyTrapCard />
+
+      {/* Real Approved Student Reviews (Only shown once real reviews are approved in /admin) */}
+      {approvedReviews.length > 0 && (
+        <section className="mt-6 rounded-3xl bg-white border-2 border-slate-200 p-5 space-y-3 shadow-sm">
+          <h2 className="text-sm sm:text-base font-black text-slate-900">
+            ⭐ آراء طلاب ٣ ثانوي جربوا «مِقياس» ({approvedReviews.length})
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {approvedReviews.slice(0, 4).map((rev) => (
+              <div
+                key={rev.id}
+                className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-black text-slate-900">
+                      {rev.studentName}
+                    </p>
+                    <p className="text-[10px] font-bold text-slate-500">
+                      {rev.stream} • {rev.governorate}
+                    </p>
+                  </div>
+                  <span className="text-xs text-amber-500">
+                    {"★".repeat(rev.rating)}
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-slate-700 leading-relaxed">
+                  «{rev.comment}»
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Cross-Device VIP & Account Recovery by Phone */}
       <PhoneRecoveryWidget />
