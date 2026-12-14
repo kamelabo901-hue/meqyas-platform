@@ -26,6 +26,7 @@ import {
   getRemedialQuestionsForLesson,
   getStudentRewardEntitlements,
   saveExamAttempt,
+  syncWithCloudServer,
 } from "@/lib/platformStore";
 import { loadSavedStudyPlan, saveStudyPlan } from "@/lib/studyPlanEngine";
 import { trackEvent } from "@/lib/analytics";
@@ -102,32 +103,44 @@ function RemedialContent() {
     trackEvent("remedial_start", { lesson_id: lessonId });
     const stu = getCurrentStudent();
     const ent = getStudentRewardEntitlements(stu);
-    setIsPremium(ent.isPremium);
-
-    // Enforce VIP / entitlement lock directly at route level (no URL or plan bypass!)
-    if (!ent.isPremium && found) {
-      let allowed = false;
-      if (attemptId) {
-        const att = getAttemptById(attemptId);
-        if (att) {
-          const weakIdx = att.weakestThreeLessonIds.indexOf(found.id);
-          if (weakIdx >= 0 && weakIdx < ent.unlockedWeakLessonsCount) {
+    const applyLockCheck = (premiumFlag: boolean, unlockedCount: number) => {
+      setIsPremium(premiumFlag);
+      if (!premiumFlag && found) {
+        let allowed = false;
+        if (attemptId) {
+          const att = getAttemptById(attemptId);
+          if (att) {
+            const weakIdx = att.weakestThreeLessonIds.indexOf(found.id);
+            if (weakIdx >= 0 && weakIdx < unlockedCount) {
+              allowed = true;
+            }
+          }
+        }
+        if (!allowed) {
+          const subjectLessons = getAllLessons(found.subjectId);
+          const subjIdx = subjectLessons.findIndex((l) => l.id === found.id);
+          if (!attemptId && subjIdx >= 0 && subjIdx < 2) {
             allowed = true;
           }
         }
+        setIsRouteLocked(!allowed);
+      } else {
+        setIsRouteLocked(false);
       }
-      if (!allowed) {
-        const subjectLessons = getAllLessons(found.subjectId);
-        const subjIdx = subjectLessons.findIndex((l) => l.id === found.id);
-        // Only allow the first 2 preview lessons when opened outside a locked weak station
-        if (!attemptId && subjIdx >= 0 && subjIdx < 2) {
-          allowed = true;
-        }
-      }
-      setIsRouteLocked(!allowed);
-    } else {
-      setIsRouteLocked(false);
-    }
+    };
+
+    applyLockCheck(ent.isPremium, ent.unlockedWeakLessonsCount);
+
+    // Server-authoritative VIP check: revokes any client-side localStorage tampering immediately
+    let active = true;
+    syncWithCloudServer().then((res) => {
+      if (!active || !res) return;
+      const freshEnt = getStudentRewardEntitlements(getCurrentStudent());
+      applyLockCheck(Boolean(res.isPremium), freshEnt.unlockedWeakLessonsCount);
+    });
+    return () => {
+      active = false;
+    };
   }, [attemptId, lessonId]);
 
   if (isRouteLocked && lesson) {

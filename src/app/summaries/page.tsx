@@ -21,6 +21,7 @@ import {
   getAllLessons,
   getCurrentStudent,
   getStudentRewardEntitlements,
+  syncWithCloudServer,
 } from "@/lib/platformStore";
 import { Lesson, SubjectId } from "@/types/platform";
 import BidiText from "@/components/BidiText";
@@ -55,6 +56,18 @@ function SummariesView() {
     // Allow first 2 lessons per subject as rich free preview (Video + PhET + Notes!)
     setUnlockedCount(Math.max(2, ent.unlockedSummariesPerSubject));
     setOpenVideoLessonId(null);
+
+    // Server-authoritative VIP check against localStorage tampering
+    let active = true;
+    syncWithCloudServer().then((res) => {
+      if (!active || !res) return;
+      const freshEnt = getStudentRewardEntitlements(getCurrentStudent());
+      setIsPremium(Boolean(res.isPremium));
+      setUnlockedCount(Math.max(2, freshEnt.unlockedSummariesPerSubject));
+    });
+    return () => {
+      active = false;
+    };
   }, [subjectId]);
 
   const activeSubjects = SUBJECTS_META.filter((s) => s.available);

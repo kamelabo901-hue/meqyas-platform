@@ -21,7 +21,9 @@ import { MATH_LESSONS, MATH_QUESTIONS } from "./mathSeed";
 import { PHYSICS_MINISTRY_QUESTIONS } from "./physicsMinistryPack";
 import { CHEMISTRY_MINISTRY_QUESTIONS } from "./chemistryMinistryPack";
 import { BIOLOGY_MINISTRY_QUESTIONS } from "./biologyMinistryPack";
+import { BIOLOGY_MINISTRY_QUESTIONS_PART2 } from "./biologyMinistryPack2";
 import { MATH_MINISTRY_QUESTIONS } from "./mathMinistryPack";
+import { MATH_MINISTRY_QUESTIONS_PART2 } from "./mathMinistryPack2";
 import { ARABIC_MINISTRY_QUESTIONS } from "./arabicMinistryPack";
 import { ENGLISH_MINISTRY_QUESTIONS } from "./englishMinistryPack";
 import { PHYSICS_EXPANSION_QUESTIONS } from "./physicsExpansionPack";
@@ -55,8 +57,10 @@ export const BASE_QUESTIONS: Question[] = [
   ...ENGLISH_MINISTRY_QUESTIONS,
   ...BIOLOGY_QUESTIONS,
   ...BIOLOGY_MINISTRY_QUESTIONS,
+  ...BIOLOGY_MINISTRY_QUESTIONS_PART2,
   ...MATH_QUESTIONS,
   ...MATH_MINISTRY_QUESTIONS,
+  ...MATH_MINISTRY_QUESTIONS_PART2,
 ];
 
 export function getSubjectMeta(subjectId: SubjectId) {

@@ -26,6 +26,7 @@ import {
   getCurrentStudent,
   getMyAttempts,
   getStudentRewardEntitlements,
+  syncWithCloudServer,
 } from "@/lib/platformStore";
 import { Question, SubjectId } from "@/types/platform";
 import BidiText from "@/components/BidiText";
@@ -82,6 +83,14 @@ function MistakesNotebookContent() {
 
   useEffect(() => {
     reload();
+    let active = true;
+    syncWithCloudServer().then((res) => {
+      if (!active || !res) return;
+      reload();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const allQuestionsMap = useMemo(() => {
