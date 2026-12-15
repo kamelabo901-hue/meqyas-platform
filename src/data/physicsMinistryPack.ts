@@ -191,7 +191,6 @@ export const PHYSICS_MINISTRY_QUESTIONS: Question[] = [
     lessonId: "phys-l4",
     phase: "diagnostic",
     difficulty: "trap",
-    diagram: "kirchhoff_branch_ab",
     text: "(دور أول 2023) في فرع دائرة كهربية يمر به تيار 2A من النقطة A إلى B عبر مقاومة 3Ω ثم بطارية 10V (قطبها الموجب جهة A) ثم مقاومة 1Ω، إذا كان جهد النقطة B يساوي 4V فإن جهد النقطة A يساوي...",
     options: ["22 V", "12 V", "-2 V", "14 V"],
     correctIndex: 0,

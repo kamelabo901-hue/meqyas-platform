@@ -103,6 +103,20 @@ export default function RootLayout({
               </a>
               <span className="text-slate-300">•</span>
               <a
+                href="/subscribe"
+                className="text-amber-700 hover:text-amber-900 hover:underline"
+              >
+                الاشتراك VIP
+              </a>
+              <span className="text-slate-300">•</span>
+              <a
+                href="/rewards"
+                className="text-slate-600 hover:text-indigo-700 hover:underline"
+              >
+                المكافآت
+              </a>
+              <span className="text-slate-300">•</span>
+              <a
                 href="/terms"
                 className="text-slate-600 hover:text-blue-700 hover:underline"
               >

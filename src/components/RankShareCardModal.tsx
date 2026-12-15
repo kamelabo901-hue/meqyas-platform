@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, Share2, X } from "lucide-react";
 
 interface Props {
@@ -28,20 +28,22 @@ export default function RankShareCardModal({
   totalParticipants,
   isGovRank,
 }: Props) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [dataUrl, setDataUrl] = useState<string>("");
 
   useEffect(() => {
     if (!open) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    let cancelled = false;
 
-    const W = 1080;
-    const H = 1080;
-    canvas.width = W;
-    canvas.height = H;
+    const renderCard = () => {
+      if (cancelled || typeof document === "undefined") return;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const W = 1080;
+      const H = 1080;
+      canvas.width = W;
+      canvas.height = H;
 
     // Background Gradient
     const grad = ctx.createLinearGradient(0, 0, W, H);
@@ -130,7 +132,16 @@ export default function RankShareCardModal({
     ctx.font = "800 36px Cairo, Tahoma, sans-serif";
     ctx.fillText("تقدر تكسر رقمي في ١٥ دقيقة؟ ادخل تحدي مِقياس مجاناً!", W / 2, 935);
 
-    setDataUrl(canvas.toDataURL("image/png"));
+      setDataUrl(canvas.toDataURL("image/png"));
+    };
+
+    renderCard();
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => renderCard()).catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [
     governorate,
     isGovRank,
@@ -162,9 +173,7 @@ export default function RankShareCardModal({
           </button>
         </div>
 
-        <canvas ref={canvasRef} className="hidden" />
-
-        {dataUrl && (
+        {dataUrl ? (
           <div className="rounded-2xl overflow-hidden border border-slate-200 mb-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -172,6 +181,10 @@ export default function RankShareCardModal({
               alt="شهادة ترتيب مِقياس"
               className="w-full h-auto block"
             />
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-slate-200 mb-4 aspect-square bg-slate-900 flex items-center justify-center text-xs font-bold text-slate-300">
+            جاري تجهيز كارت الترتيب...
           </div>
         )}
 

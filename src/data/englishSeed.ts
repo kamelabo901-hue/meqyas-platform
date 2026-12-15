@@ -92,7 +92,7 @@ export const ENGLISH_LESSONS: Lesson[] = [
     id: "eng-l4",
     subjectId: "english",
     chapterTitle: "Units 5 & 6: Verb Patterns & Causative",
-    title: "Gerund vs Infinitive & Causative (المصدر وV+ing والمبني للسببية)",
+    title: "Gerund vs Infinitive & Causative (المصدر و V+ing والمبني للسببية)",
     shortDesc: "أفعال يتغير معناها (stop, remember, forget, regret) وقاعدة have/get something done",
     teacherName: "مستر محمود رضوان — إنجلشاوي",
     videoTitle: "جرامر مستويات عليا: الأفعال المتبوعة بـ to+inf أو ing والسببية",

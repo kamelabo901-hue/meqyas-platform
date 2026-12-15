@@ -3,6 +3,7 @@
 import React from "react";
 
 const ARABIC_CHAR_RE = /[\u0600-\u06FF]/;
+const ARABIC_LETTER_RE = /[\u0621-\u064A\u0671-\u06D3]/;
 
 /**
  * Matches pure Latin/chemical/physics/bracketed segments and multi-term equations
@@ -37,11 +38,14 @@ const LTR_SEGMENT_RE = new RegExp(
     // 3. Parenthesized signed number or formula/symbol like (+6), (-2), (I), (NH₃), (Fe₃C), (pH = 4), (V ÷ I)
     `\\([^()\\u0600-\\u06FF]*(?:[A-Za-zΔλμρσητΩπ]|[+\\-]\\d|\\d\\s*[+\\-×÷/=]\\s*\\d)[^()\\u0600-\\u06FF]*\\)(?:[¹²³⁰-⁹⁺⁻]+)?(?:\\s*${OP}\\s*${ATOM})*` +
     `|` +
-    // 4. Standalone numeric measurement with unit like 20cm, 5m/s, 0.4T, 220V, 1.6×10⁻¹⁹ C
+    // 4. Numeric coordinate pairs & intervals like (2، 0), (3, 4), [0، 3], [-1, 5]
+    `[\\(\\[]\\s*[+\\-]?\\d+(?:\\.\\d+)?(?:/\\d+)?\\s*[،,]\\s*[+\\-]?\\d+(?:\\.\\d+)?(?:/\\d+)?\\s*[\\)\\]]` +
+    `|` +
+    // 5. Standalone numeric measurement with unit like 20cm, 5m/s, 0.4T, 220V, 1.6×10⁻¹⁹ C
     `[+\\-]?\\d+(?:\\.\\d+)?(?:[¹²³⁰-⁹⁺⁻]+)?\\s*(?:${UNITS})\\b` +
     `|` +
-    // 5. Standalone negative number inside Arabic math like س = -1
-    `(?<=\\s|=|^)-\\d+(?:\\.\\d+)?(?=\\s|[،؛.؟!,\\)]|$)` +
+    // 6. Standalone negative number or negative fraction inside Arabic math like س = -1 or -3/4
+    `(?<=\\s|=|^|\\(|\\[)-\\d+(?:\\.\\d+)?(?:/\\d+(?:\\.\\d+)?)?(?=\\s|[،؛.؟!,\\)\\]]|$)` +
   `)`,
   "g"
 );
@@ -88,8 +92,8 @@ export function splitBidiSegments(
       result.push({ text: text.slice(lastIdx, start), ltr: false });
     }
 
-    if (raw && !ARABIC_CHAR_RE.test(raw)) {
-      result.push({ text: raw, ltr: true });
+    if (raw && !ARABIC_LETTER_RE.test(raw)) {
+      result.push({ text: raw.replace(/،/g, ", "), ltr: true });
     } else if (raw) {
       result.push({ text: raw, ltr: false });
     }
@@ -165,11 +169,13 @@ export default function BidiText({
         if (!seg.ltr) {
           return (
             <React.Fragment key={i}>
-              {renderFormattedText(seg.text)}
+              {renderFormattedText(seg.text.replace(/\s*->\s*/g, " ← "))}
             </React.Fragment>
           );
         }
-        const isShortAtomic = seg.text.length <= 14 && !seg.text.includes(" ");
+        const isShortAtomic =
+          (seg.text.length <= 14 && !seg.text.includes(" ")) ||
+          (seg.text.length <= 44 && /[=×÷]/.test(seg.text));
         return (
           <span
             key={i}
@@ -177,7 +183,7 @@ export default function BidiText({
             style={LTR_ISOLATE_STYLE}
             className={isShortAtomic ? "whitespace-nowrap" : undefined}
           >
-            {renderFormattedText(seg.text)}
+            {renderFormattedText(seg.text.replace(/\s*->\s*/g, " → "))}
           </span>
         );
       })}

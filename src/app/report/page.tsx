@@ -133,7 +133,9 @@ export default function ProgressReportPage() {
             ملف مستوى: {student?.name || attempts[0].studentName}
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            إجمالي الاختبارات التشخيصية المحلولة: {attempts.length} اختبار
+            إجمالي الاختبارات المحلولة: {attempts.length} اختبار (
+            {latestBySubject.filter((i) => Boolean(i.latest)).length} من{" "}
+            {latestBySubject.length} مواد في شعبتك)
           </p>
         </div>
 
@@ -301,13 +303,13 @@ export default function ProgressReportPage() {
                               {lb.lessonTitle}
                             </span>
                             {lb.remedialCompleted ? (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                                <CheckCircle2 className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                                <CheckCircle2 className="w-3 h-3 shrink-0" />
                                 تم علاجه
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">
-                                <AlertTriangle className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                                <AlertTriangle className="w-3 h-3 shrink-0" />
                                 يحتاج علاج
                               </span>
                             )}

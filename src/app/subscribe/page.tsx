@@ -612,18 +612,24 @@ function SubscribeFlow() {
             أرقام فعلية من بنك المنصة
           </span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-          {subjectBankBreakdown.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-2xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex items-center justify-between"
-            >
-              <span className="font-black text-slate-900">{item.name}</span>
-              <span className="font-bold text-blue-700">
-                {item.questions} سؤال ({item.lessons} درس)
-              </span>
-            </div>
-          ))}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          {subjectBankBreakdown.map((item) => {
+            const lessonWord =
+              item.lessons >= 3 && item.lessons <= 10 ? "دروس" : "درس";
+            return (
+              <div
+                key={item.id}
+                className="rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2"
+              >
+                <span className="font-black text-slate-900 whitespace-nowrap">
+                  {item.name}
+                </span>
+                <span className="font-bold text-blue-700 whitespace-nowrap">
+                  {item.questions} سؤال ({item.lessons} {lessonWord})
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -693,12 +699,17 @@ function SubscribeFlow() {
             type="button"
             disabled={activatingTrial}
             onClick={handleActivateFreeTrial}
-            className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 text-slate-950 font-black text-sm transition"
+            className="w-full px-6 py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 text-slate-950 font-black text-sm transition"
           >
             {activatingTrial
               ? "جاري تفعيل الـ ٢٤ ساعة..."
               : "فعّل ٢٤ ساعة VIP مجاناً الآن ←"}
           </button>
+          {!hasRealAccountNow && (
+            <p className="text-[11px] font-bold text-emerald-200/90">
+              🔒 رقمك لحفظ حسابك والدخول فقط — بدون أي رسائل دعائية أو مشاركة مع أي جهة.
+            </p>
+          )}
           {trialMsg && (
             <p
               className={`text-xs font-extrabold ${
@@ -715,7 +726,11 @@ function SubscribeFlow() {
       <div className="bg-indigo-50/70 rounded-3xl p-5 border-2 border-indigo-200 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm sm:text-base font-black text-indigo-950">
-            🎟️ معاك كود دعوة Beta أو كود تفعيل VIP؟
+            🎟️ معاك كود دعوة أو كود تفعيل{" "}
+            <span dir="ltr" className="inline-block">
+              VIP
+            </span>
+            ؟
           </h2>
           <span className="text-[11px] font-black text-indigo-700 bg-white px-2.5 py-0.5 rounded-full border border-indigo-200">
             تفعيل فوري
@@ -947,7 +962,7 @@ function SubscribeFlow() {
                 </p>
                 {isInstapayLink ? (
                   <p
-                    className="text-xs sm:text-sm font-bold text-indigo-300 truncate mt-1"
+                    className="text-xs sm:text-sm font-bold text-indigo-300 break-all mt-1"
                     dir="ltr"
                   >
                     {destinationValue}

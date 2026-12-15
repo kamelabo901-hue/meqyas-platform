@@ -93,35 +93,21 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
-      <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
-        {isOnExam ? (
-          <div className="flex items-center gap-2.5" aria-label="مقياس">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/brand-mascot.jpg"
-              alt="مِقياس"
-              className="w-9 h-9 rounded-xl object-cover border-2 border-[#0b1628] shadow-sm"
-            />
-            <span className="text-lg font-black tracking-tight text-slate-900">
-              مِقياس
-            </span>
-          </div>
-        ) : (
-          <Link href="/" className="flex items-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/brand-mascot.jpg"
-              alt="مِقياس"
-              className="w-9 h-9 rounded-xl object-cover border-2 border-[#0b1628] shadow-sm"
-            />
-            <span className="text-lg font-black tracking-tight text-slate-900">
-              مِقياس
-            </span>
-          </Link>
-        )}
+      <div className="max-w-4xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+        <Link href="/" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand-mascot.jpg"
+            alt="مِقياس"
+            className="w-9 h-9 rounded-xl object-cover border-2 border-[#0b1628] shadow-sm shrink-0"
+          />
+          <span className="text-lg font-black tracking-tight text-slate-900">
+            مِقياس
+          </span>
+        </Link>
 
         {/* Duolingo-style Streak + XP + Sound + Minimal Action */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           {gami.xp > 0 && (
             <div className="flex items-center gap-1.5">
               <span
@@ -194,6 +180,20 @@ export default function Navbar() {
                 <Trophy className="w-3.5 h-3.5" />
                 <span>المسابقة</span>
               </Link>
+
+              {!student?.isPremium && (
+                <Link
+                  href="/subscribe"
+                  className={`inline-flex items-center gap-1 text-xs font-black px-2.5 py-1.5 rounded-full transition whitespace-nowrap ${
+                    pathname === "/subscribe"
+                      ? "bg-amber-400 text-slate-950"
+                      : "bg-amber-100 text-amber-950 hover:bg-amber-200 border border-amber-300"
+                  }`}
+                >
+                  <Crown className="w-3.5 h-3.5 text-amber-600" />
+                  <span>VIP</span>
+                </Link>
+              )}
 
               {latestAttemptId && !pathname.startsWith("/results/") && (
                   <Link
