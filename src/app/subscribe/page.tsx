@@ -49,6 +49,10 @@ function SubscribeFlow() {
   const searchParams = useSearchParams();
   const attemptId = searchParams.get("attemptId") || "";
   const reason = searchParams.get("reason") || "";
+  const promoParam = (searchParams.get("promo") || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "");
 
   const [settings, setSettings] = useState<AdminSettings | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<"monthly" | "term">("monthly");
@@ -66,7 +70,7 @@ function SubscribeFlow() {
   const [submitted, setSubmitted] = useState(false);
   const [isPremium, setIsPremium] = useState(false);
   const [checkingVip, setCheckingVip] = useState(false);
-  const [promoCodeInput, setPromoCodeInput] = useState("");
+  const [promoCodeInput, setPromoCodeInput] = useState(promoParam);
   const [promoMsg, setPromoMsg] = useState<{ ok: boolean; text: string } | null>(
     null
   );
@@ -256,6 +260,96 @@ function SubscribeFlow() {
     }
   };
 
+  const handleRedeemPromoCode = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanCode = promoCodeInput.trim().toUpperCase();
+    if (cleanCode.length < 4) {
+      setPromoMsg({ ok: false, text: "اكتب كود التفعيل الصحيح أولاً." });
+      return;
+    }
+    setRedeemingPromo(true);
+    setPromoMsg(null);
+    try {
+      let stu = getCurrentStudent();
+      const hasAccount = Boolean(
+        stu &&
+          (stu.phone || (stu.email && !stu.email.endsWith("@meqyas.local")))
+      );
+      if (!hasAccount) {
+        if (name.trim().length < 2) {
+          setPromoMsg({ ok: false, text: "اكتب اسمك (حرفين على الأقل) لتفعيل الكود على حسابك." });
+          return;
+        }
+        if (!isValidEgyptianMobile(phone)) {
+          setPromoMsg({ ok: false, text: "اكتب رقم موبايل مصري صحيح (١١ رقم يبدأ بـ 01)." });
+          return;
+        }
+        if (!/^\d{4}$/.test(accountPin)) {
+          setPromoMsg({ ok: false, text: "اختار كود سري من ٤ أرقام لحماية حسابك." });
+          return;
+        }
+        const reg = await registerWithPhonePin({
+          name: name.trim(),
+          phone: normalizeEgyptianPhone(phone),
+          pin: accountPin,
+          governorate,
+          stream: "science_bio",
+        });
+        if (!reg.ok) {
+          setPromoMsg({
+            ok: false,
+            text:
+              (reg.error || "تعذر إنشاء الحساب.") +
+              " لو عندك حساب بالفعل سجّل دخولك من زر «دخول» بالأعلى ثم فعّل الكود.",
+          });
+          return;
+        }
+        stu = getCurrentStudent();
+      }
+      if (!stu) return;
+      const sessionToken = getSessionToken();
+      const res = await fetch("/api/public/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "redeem_promo",
+          promo: {
+            code: cleanCode,
+            studentId: stu.id,
+            phone: stu.phone,
+            email: stu.email,
+            sessionToken,
+          },
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        vipExpiresAt?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setPromoMsg({
+          ok: false,
+          text: data.error || "الكود غير صحيح أو وصل للحد الأقصى.",
+        });
+        return;
+      }
+      saveCurrentStudent({
+        ...stu,
+        isPremium: true,
+        vipExpiresAt: data.vipExpiresAt,
+      });
+      setIsPremium(true);
+      setPromoMsg({
+        ok: true,
+        text: "🎉 مبروك! تم تفعيل اشتراك VIP المجاني على حسابك فوراً!",
+      });
+      window.dispatchEvent(new Event("meqyas-auth-change"));
+    } finally {
+      setRedeemingPromo(false);
+    }
+  };
+
   const handleCopyDestination = async () => {
     await navigator.clipboard.writeText(destinationValue);
     setCopiedDest(true);
@@ -365,6 +459,98 @@ function SubscribeFlow() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 pb-20 space-y-7">
+      {/* Direct Shareable Invite Link Banner (?promo=FIRST50) */}
+      {promoParam && (
+        <div className="bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 text-white rounded-3xl p-5 sm:p-6 shadow-xl border-2 border-indigo-400/50 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-black bg-amber-400 text-slate-950 px-3 py-1 rounded-full">
+              <Sparkles className="w-3.5 h-3.5" />
+              دعوة VIP مجانية مفعّلة في الرابط
+            </span>
+            <span
+              dir="ltr"
+              className="text-xs font-black bg-white/10 text-indigo-200 px-3 py-1 rounded-full border border-white/20"
+            >
+              {promoParam}
+            </span>
+          </div>
+          <h2 className="text-lg sm:text-2xl font-black">
+            فعّل اشتراكك VIP مجاناً بضغطة واحدة الآن!
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            الكود جاهز للتفعيل الفوري على حسابك بدون أي دفع أو تحويل — يفتحلك كل
+            الـ {totalBankQuestions} سؤال وامتحانات الأبواب والـ {totalBankLessons}{" "}
+            درس فوراً.
+          </p>
+          {!hasRealAccountNow && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="اسمك"
+                className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2.5 text-sm font-bold text-white placeholder:text-slate-400 focus:border-amber-300 focus:outline-none"
+              />
+              <input
+                type="tel"
+                dir="ltr"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="01012345678"
+                className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2.5 text-sm font-bold text-white placeholder:text-slate-400 text-right focus:border-amber-300 focus:outline-none"
+              />
+              <select
+                value={governorate}
+                onChange={(e) => setGovernorate(e.target.value)}
+                className="rounded-xl bg-slate-800 border border-white/20 px-3.5 py-2.5 text-sm font-bold text-white focus:border-amber-300 focus:outline-none"
+              >
+                {EGYPT_GOVERNORATES.map((g) => (
+                  <option key={g.name} value={g.name}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                dir="ltr"
+                value={accountPin}
+                onChange={(e) =>
+                  setAccountPin(e.target.value.replace(/\D/g, "").slice(0, 4))
+                }
+                placeholder="كود سري ٤ أرقام"
+                className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2.5 text-sm font-bold text-white placeholder:text-slate-400 text-right focus:border-amber-300 focus:outline-none"
+              />
+            </div>
+          )}
+          <button
+            type="button"
+            disabled={redeemingPromo}
+            onClick={() => void handleRedeemPromoCode()}
+            className="w-full px-6 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-black text-sm sm:text-base transition"
+          >
+            {redeemingPromo
+              ? "جاري تفعيل اشتراكك المجاني..."
+              : `فعّل اشتراك VIP المجاني الآن (${promoParam}) ←`}
+          </button>
+          {!hasRealAccountNow && (
+            <p className="text-[11px] font-bold text-indigo-200/90">
+              🔒 رقمك لحفظ حسابك والدخول فقط — بدون أي رسائل دعائية.
+            </p>
+          )}
+          {promoMsg && (
+            <p
+              className={`text-xs font-extrabold ${
+                promoMsg.ok ? "text-emerald-300" : "text-amber-300"
+              }`}
+            >
+              {promoMsg.text}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Honest 2027 Cohort Header */}
       <div className="text-center max-w-2xl mx-auto">
         <span className="inline-flex items-center gap-1.5 text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-200 px-3.5 py-1 rounded-full">
@@ -737,61 +923,7 @@ function SubscribeFlow() {
           </span>
         </div>
         <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const stu = getCurrentStudent();
-            if (!stu || (!stu.phone && (!stu.email || stu.email.endsWith("@meqyas.local")))) {
-              setPromoMsg({
-                ok: false,
-                text: "سجّل دخولك أولاً من زر «دخول» فوق (بجوجل أو برقمك + كود سري) ثم فعّل الكود!",
-              });
-              return;
-            }
-            setRedeemingPromo(true);
-            setPromoMsg(null);
-            try {
-              const sessionToken = getSessionToken();
-              const res = await fetch("/api/public/sync", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  action: "redeem_promo",
-                  promo: {
-                    code: promoCodeInput.trim(),
-                    studentId: stu.id,
-                    phone: stu.phone,
-                    email: stu.email,
-                    sessionToken,
-                  },
-                }),
-              });
-              const data = (await res.json()) as {
-                ok?: boolean;
-                error?: string;
-                vipExpiresAt?: string;
-              };
-              if (!res.ok || !data.ok) {
-                setPromoMsg({
-                  ok: false,
-                  text: data.error || "الكود غير صحيح أو منتهي.",
-                });
-                return;
-              }
-              saveCurrentStudent({
-                ...stu,
-                isPremium: true,
-                vipExpiresAt: data.vipExpiresAt,
-              });
-              setIsPremium(true);
-              setPromoMsg({
-                ok: true,
-                text: "🎉 مبروك! تم تفعيل اشتراك VIP على حسابك فوراً!",
-              });
-              window.dispatchEvent(new Event("meqyas-auth-change"));
-            } finally {
-              setRedeemingPromo(false);
-            }
-          }}
+          onSubmit={handleRedeemPromoCode}
           className="flex flex-col sm:flex-row gap-2"
         >
           <input

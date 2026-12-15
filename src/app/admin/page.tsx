@@ -704,28 +704,42 @@ export default function AdminDashboardPage() {
                         </strong>
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await fetch("/api/admin/dashboard", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            action: "toggle_promo",
-                            promoCode: p.code,
-                            promoActive: !p.active,
-                          }),
-                        });
-                        loadDashboardFromServer();
-                      }}
-                      className={`px-3 py-1.5 rounded-xl font-black text-xs ${
-                        p.active
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-slate-200 text-slate-600"
-                      }`}
-                    >
-                      {p.active ? "مفعّل ✓ (اضغط للإيقاف)" : "متوقف (اضغط للتفعيل)"}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const link = `${window.location.origin}/subscribe?promo=${encodeURIComponent(p.code)}`;
+                          await navigator.clipboard.writeText(link);
+                          showMessage(`تم نسخ لينك الدعوة المباشر: ${link}`);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs transition"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>نسخ لينك الدعوة</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch("/api/admin/dashboard", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "toggle_promo",
+                              promoCode: p.code,
+                              promoActive: !p.active,
+                            }),
+                          });
+                          loadDashboardFromServer();
+                        }}
+                        className={`px-3 py-1.5 rounded-xl font-black text-xs ${
+                          p.active
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-200 text-slate-600"
+                        }`}
+                      >
+                        {p.active ? "مفعّل ✓ (اضغط للإيقاف)" : "متوقف (اضغط للتفعيل)"}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
