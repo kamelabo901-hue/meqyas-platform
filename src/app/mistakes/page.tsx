@@ -242,7 +242,7 @@ function MistakesNotebookContent() {
           <h2 className="text-base sm:text-lg font-black text-slate-900 leading-relaxed">
             <BidiText text={q.text} />
           </h2>
-          <QuestionDiagram type={q.diagram} />
+          <QuestionDiagram type={q.diagram} imageUrl={q.imageUrl} sourceLabel={q.sourceLabel} />
 
           <div className="space-y-2.5">
             {q.options.map((opt, idx) => {

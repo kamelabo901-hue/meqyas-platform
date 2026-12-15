@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  dbActivateFreeTrial,
   dbAuthGoogle,
   dbAuthLogin,
   dbAuthRegister,
@@ -82,7 +83,7 @@ export async function GET(req: Request) {
     dbGetAllAttempts(),
     studentId || phone
       ? dbCheckStudentVip(studentId, phone, sessionToken)
-      : Promise.resolve({ isPremium: false, sessionKicked: false }),
+      : Promise.resolve({ isPremium: false, sessionKicked: false, trialUsed: false }),
     studentId || phone || referralCode
       ? dbGetStudentReferralStats(studentId, phone, referralCode)
       : Promise.resolve({
@@ -116,6 +117,7 @@ export async function GET(req: Request) {
     rankingAttempts,
     isPremium: vipCheck.isPremium,
     sessionKicked: vipCheck.sessionKicked,
+    trialUsed: Boolean(vipCheck.trialUsed),
     referralStats,
     approvedReviews,
     contestRegisteredCount: contestRegs.length,
@@ -134,6 +136,7 @@ export async function POST(req: Request) {
         | "auth_register"
         | "auth_google"
         | "redeem_promo"
+        | "activate_trial"
         | "submit_review";
       student?: StudentProfile;
       attempt?: ExamAttempt;
@@ -282,6 +285,24 @@ export async function POST(req: Request) {
         sessionToken: body.promo.sessionToken,
       });
       if (result.ok) resetRateLimit(rateKey);
+      return NextResponse.json(result, { status: result.ok ? 200 : 400 });
+    }
+
+    if (body.action === "activate_trial" && body.promo) {
+      const rateKey = `trial:${ip}`;
+      const limit = checkRateLimit(rateKey, 3, 60 * 60 * 1000);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { ok: false, error: "محاولات كثيرة — استنى شوية وجرّب تاني." },
+          { status: 429 }
+        );
+      }
+      const result = await dbActivateFreeTrial({
+        studentId: body.promo.studentId || "",
+        phone: body.promo.phone,
+        email: body.promo.email,
+        sessionToken: body.promo.sessionToken,
+      });
       return NextResponse.json(result, { status: result.ok ? 200 : 400 });
     }
 

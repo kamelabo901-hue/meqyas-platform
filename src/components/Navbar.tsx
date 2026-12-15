@@ -16,6 +16,7 @@ import {
 } from "@/lib/gamification";
 import { StudentProfile } from "@/types/platform";
 import { usePathname } from "next/navigation";
+import { getActiveMistakes } from "@/lib/mistakesStore";
 
 export default function Navbar() {
   const [student, setStudent] = useState<StudentProfile | null>(null);
@@ -63,6 +64,31 @@ export default function Navbar() {
 
   const isOnExam = pathname.startsWith("/exam/");
   const isFocusedLesson = pathname.startsWith("/remedial/");
+
+  // Honest trial banner: real remaining time, or real saved mistakes after expiry
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [trialBannerDismissed, setTrialBannerDismissed] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
+  const expMs = student?.vipExpiresAt ? new Date(student.vipExpiresAt).getTime() : 0;
+  const remainingMs = expMs - nowMs;
+  const trialActive =
+    Boolean(student?.trialUsed && student?.isPremium) &&
+    remainingMs > 0 &&
+    remainingMs <= 24 * 60 * 60 * 1000 + 60 * 1000;
+  const trialExpired =
+    Boolean(student?.trialUsed && !student?.isPremium) && expMs > 0 && remainingMs <= 0;
+  const savedMistakesCount = trialExpired ? getActiveMistakes().length : 0;
+  const showTrialBanner =
+    (trialActive || trialExpired) &&
+    !trialBannerDismissed &&
+    !isOnExam &&
+    !isFocusedLesson &&
+    pathname !== "/subscribe";
+  const remainingHours = Math.floor(remainingMs / 3600000);
+  const remainingMinutes = Math.floor((remainingMs % 3600000) / 60000);
 
   return (
     <>
@@ -212,6 +238,35 @@ export default function Navbar() {
           )}
         </div>
       </div>
+
+      {showTrialBanner && (
+        <div
+          className={`border-t px-4 py-2 text-center text-xs font-bold flex flex-wrap items-center justify-center gap-2 ${
+            trialActive
+              ? "bg-emerald-50 border-emerald-200 text-emerald-950"
+              : "bg-amber-50 border-amber-200 text-amber-950"
+          }`}
+        >
+          <span>
+            {trialActive
+              ? `باقي من تجربتك المجانية ${remainingHours} ساعة و ${remainingMinutes} دقيقة — استغلها في امتحانات الأبواب ودفتر أخطائك.`
+              : savedMistakesCount > 5
+              ? `انتهت تجربتك المجانية. عندك ${savedMistakesCount} خطأ محفوظ في دفترك، والمجاني بيفتح ٥ فقط.`
+              : "انتهت تجربتك المجانية — تقدر تكمل بـ VIP بـ ٤٩ ج.م في الشهر أو تكمل بالمجاني."}
+          </span>
+          <Link href="/subscribe" className="underline font-black text-blue-700">
+            {trialActive ? "شوف الباقات" : "اشترك للاستمرار"}
+          </Link>
+          <button
+            type="button"
+            onClick={() => setTrialBannerDismissed(true)}
+            className="text-slate-500 font-black"
+            aria-label="إخفاء"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {kickedNotice && (
         <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 text-center text-xs font-bold text-amber-950 flex flex-wrap items-center justify-center gap-2">

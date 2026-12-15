@@ -598,7 +598,7 @@ function ExamRunner() {
           <MathOptionText text={currentQuestion.text} />
         </h2>
 
-        <QuestionDiagram type={currentQuestion.diagram} />
+        <QuestionDiagram type={currentQuestion.diagram} imageUrl={currentQuestion.imageUrl} sourceLabel={currentQuestion.sourceLabel} />
 
         {/* Duolingo 3D Tactile Option Buttons (Auto-Advance on Tap) */}
         <div className="space-y-3 mt-5">

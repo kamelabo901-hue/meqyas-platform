@@ -6,7 +6,8 @@ export type AnalyticsEventName =
   | "remedial_start"
   | "remedial_complete"
   | "subscribe_view"
-  | "payment_submit";
+  | "payment_submit"
+  | "free_trial_24h_activated";
 
 declare global {
   interface Window {

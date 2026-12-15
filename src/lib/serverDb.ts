@@ -412,6 +412,108 @@ function sanitizeFilterToken(raw: string): string {
   return (raw || "").trim().replace(/[^A-Za-z0-9_-]/g, "");
 }
 
+function isVipStillActive(
+  isPremium?: boolean | null,
+  vipExpiresAt?: string | null
+): boolean {
+  if (!isPremium) return false;
+  if (!vipExpiresAt) return true;
+  const expMs = new Date(vipExpiresAt).getTime();
+  return !Number.isNaN(expMs) && expMs > Date.now();
+}
+
+function inferPlanDays(planName?: string | null): number {
+  const text = (planName || "").trim();
+  if (/٣|3|90/.test(text)) return 90;
+  return 30;
+}
+
+function computeExtendedVipExpiry(
+  currentExpiresAt: string | null | undefined,
+  durationDays: number
+): string {
+  const nowMs = Date.now();
+  const currentExpMs = currentExpiresAt
+    ? new Date(currentExpiresAt).getTime()
+    : 0;
+  const baseMs =
+    !Number.isNaN(currentExpMs) && currentExpMs > nowMs ? currentExpMs : nowMs;
+  return new Date(baseMs + durationDays * 24 * 60 * 60 * 1000).toISOString();
+}
+
+interface PgStudentRow {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string;
+  governorate: string;
+  stream: string;
+  is_premium: boolean;
+  pin_hash?: string | null;
+  active_session_token?: string | null;
+  referral_code?: string | null;
+  referred_by?: string | null;
+  successful_referrals?: number | null;
+  vip_expires_at?: string | null;
+  trial_used?: boolean | null;
+  created_at: string;
+}
+
+function mapPgStudentToProfile(row: PgStudentRow): StudentProfile {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email || "",
+    phone: normalizeEgyptianPhone(row.phone) || row.phone,
+    governorate: row.governorate,
+    stream: row.stream === "science_math" ? "science_math" : "science_bio",
+    isPremium: isVipStillActive(row.is_premium, row.vip_expires_at),
+    pin: row.pin_hash ? "****" : undefined,
+    referralCode: row.referral_code || undefined,
+    referredBy: row.referred_by || undefined,
+    successfulReferrals: row.successful_referrals || 0,
+    vipExpiresAt: row.vip_expires_at || undefined,
+    trialUsed: Boolean(row.trial_used),
+    createdAt: row.created_at,
+  };
+}
+
+interface PgAttemptRow {
+  id: string;
+  student_id?: string | null;
+  student_name: string;
+  governorate: string;
+  stream: string;
+  subject_id: string;
+  score: number;
+  total: number;
+  time_taken_seconds: number;
+  question_ids?: string[] | null;
+  answers?: Record<string, number> | null;
+  weakest_three_lesson_ids?: string[] | null;
+  lesson_breakdown?: ExamAttempt["lessonBreakdown"] | null;
+  created_at: string;
+}
+
+function mapPgAttemptToExamAttempt(row: PgAttemptRow): ExamAttempt {
+  return {
+    id: row.id,
+    studentId: row.student_id || undefined,
+    studentName: row.student_name,
+    governorate: row.governorate,
+    stream: row.stream === "science_math" ? "science_math" : "science_bio",
+    subjectId: row.subject_id as ExamAttempt["subjectId"],
+    score: row.score,
+    total: row.total,
+    timeTakenSeconds: row.time_taken_seconds,
+    questionIds: row.question_ids || [],
+    answers: row.answers || {},
+    weakestThreeLessonIds: row.weakest_three_lesson_ids || [],
+    lessonBreakdown: row.lesson_breakdown || [],
+    createdAt: row.created_at,
+  };
+}
+
 function hashPin(pin: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(pin, salt, 32).toString("hex");
@@ -494,16 +596,25 @@ export async function dbUpsertStudent(
     const { data: existingByPhone, error: checkErr } =
       orParts.length > 0
         ? await sb
-            .from("students")
-            .select("id, is_premium")
-            .or(orParts.join(","))
-            .limit(2)
+          .from("students")
+          .select(
+            "id, is_premium, vip_expires_at, pin_hash, referral_code, successful_referrals"
+          )
+          .or(orParts.join(","))
+          .limit(2)
         : { data: null, error: null };
 
     if (!checkErr) {
-      // Strictly trust server DB is_premium (never client payload!)
-      const alreadyVip = Boolean(existingByPhone?.some((r) => r.is_premium));
-      const targetId = existingByPhone?.[0]?.id || student.id;
+      // Strictly trust server DB is_premium & expiration (never client payload!)
+      const primary = existingByPhone?.[0];
+      const alreadyVip = Boolean(
+        existingByPhone?.some((r) =>
+          isVipStillActive(r.is_premium, r.vip_expires_at)
+        )
+      );
+      const targetId = primary?.id || student.id;
+      const nextPinHash =
+        primary?.pin_hash || (incomingRawPin ? hashPin(incomingRawPin) : null);
 
       const { error: upErr } = await sb.from("students").upsert({
         id: targetId,
@@ -513,8 +624,11 @@ export async function dbUpsertStudent(
         governorate: student.governorate,
         stream: student.stream,
         is_premium: alreadyVip,
-        referral_code: student.referralCode || null,
+        pin_hash: nextPinHash,
+        referral_code: primary?.referral_code || student.referralCode || null,
         referred_by: student.referredBy || null,
+        successful_referrals: primary?.successful_referrals || 0,
+        vip_expires_at: primary?.vip_expires_at || null,
       });
 
       if (!upErr) return alreadyVip;
@@ -529,13 +643,19 @@ export async function dbUpsertStudent(
   );
   const approvedPay = cleanPhone
     ? db.payments.some(
-        (p) =>
-          normalizeEgyptianPhone(p.phone) === cleanPhone &&
-          p.status === "approved"
-      )
+      (p) =>
+        normalizeEgyptianPhone(p.phone) === cleanPhone &&
+        p.status === "approved"
+    )
     : false;
-  // Strictly server-authoritative VIP flag
-  const alreadyVip = Boolean(existing?.isPremium || approvedPay);
+  // Strictly server-authoritative VIP flag (respecting expiration when set)
+  const hasExpiredVip = Boolean(
+    existing?.vipExpiresAt && !isVipStillActive(true, existing.vipExpiresAt)
+  );
+  const alreadyVip = Boolean(
+    isVipStillActive(existing?.isPremium, existing?.vipExpiresAt) ||
+    (!hasExpiredVip && approvedPay)
+  );
   if (existing) {
     const nextPin =
       existing.pin || (incomingRawPin ? hashPin(incomingRawPin) : undefined);
@@ -697,7 +817,12 @@ export async function dbGetStudentReferralStats(
 
     if (pgOk) {
       if (!resolvedCode) {
-        return { referralCode: "", successfulReferrals: 0, referredFriends: [] };
+        return {
+          referralCode: "",
+          successfulReferrals: 0,
+          referredFriends: [],
+          vipExpiresAt,
+        };
       }
 
       const { data: refs, error: refErr } = await sb
@@ -731,7 +856,12 @@ export async function dbGetStudentReferralStats(
   );
   const resolvedCode = stu?.referralCode || referralCode || "";
   if (!resolvedCode) {
-    return { referralCode: "", successfulReferrals: 0, referredFriends: [] };
+    return {
+      referralCode: "",
+      successfulReferrals: 0,
+      referredFriends: [],
+      vipExpiresAt: stu?.vipExpiresAt,
+    };
   }
   const refs = db.referrals.filter(
     (r) => r.referrerCode.toUpperCase() === resolvedCode.toUpperCase()
@@ -773,6 +903,52 @@ export async function dbRecoverStudentByPhone(
   }
 
   const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: stuRow, error: stuErr } = await sb
+      .from("students")
+      .select("*")
+      .eq("phone", clean)
+      .limit(1)
+      .maybeSingle();
+
+    if (!stuErr && stuRow) {
+      const pgStu = stuRow as PgStudentRow;
+      if (!pgStu.pin_hash) {
+        return {
+          student: null,
+          attempts: [],
+          requiresPin: true,
+          error:
+            "الحساب ده ملوش كود سري — لحماية حسابك ممنوع الدخول برقم الموبايل فقط. سجّل دخول بحساب جوجل أو تواصل مع الدعم 01033667940.",
+        };
+      }
+      if (!verifyPinHash(cleanPin, pgStu.pin_hash)) {
+        return {
+          student: null,
+          attempts: [],
+          requiresPin: true,
+          error: "الكود السري غير صحيح.",
+        };
+      }
+      if (!pgStu.pin_hash.startsWith("scrypt$")) {
+        await sb
+          .from("students")
+          .update({ pin_hash: hashPin(cleanPin) })
+          .eq("id", pgStu.id);
+      }
+      const attempts = await fetchPgAttemptsForStudent(
+        sb,
+        pgStu.id,
+        pgStu.name,
+        pgStu.governorate
+      );
+      return {
+        student: mapPgStudentToProfile(pgStu),
+        attempts,
+      };
+    }
+  }
+
   const db = await readFallbackDb(sb);
   const stu = db.students.find(
     (s) => normalizeEgyptianPhone(s.phone) === clean
@@ -811,11 +987,17 @@ export async function dbRecoverStudentByPhone(
 
   const { pin: _hidden, ...safeStu } = stu;
   void _hidden;
+  const hasExpiredVip = Boolean(
+    stu.vipExpiresAt && !isVipStillActive(true, stu.vipExpiresAt)
+  );
   const student: StudentProfile = {
     ...safeStu,
     phone: clean,
     pin: "****",
-    isPremium: Boolean(stu.isPremium || approvedPay),
+    isPremium: Boolean(
+      isVipStillActive(stu.isPremium, stu.vipExpiresAt) ||
+      (!hasExpiredVip && approvedPay)
+    ),
   };
 
   const attempts = db.attempts.filter(
@@ -826,15 +1008,92 @@ export async function dbRecoverStudentByPhone(
   return { student, attempts };
 }
 
+async function fetchPgAttemptsForStudent(
+  sb: SupabaseClient,
+  studentId: string,
+  studentName: string,
+  governorate: string
+): Promise<ExamAttempt[]> {
+  const safeId = sanitizeFilterToken(studentId);
+  const { data, error } = safeId
+    ? await sb
+      .from("exam_attempts")
+      .select("*")
+      .eq("student_id", safeId)
+      .order("created_at", { ascending: false })
+      .limit(100)
+    : { data: null, error: null };
+
+  if (!error && data && data.length > 0) {
+    return data.map((row) => mapPgAttemptToExamAttempt(row as PgAttemptRow));
+  }
+
+  const { data: byName } = await sb
+    .from("exam_attempts")
+    .select("*")
+    .eq("student_name", studentName)
+    .eq("governorate", governorate)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  return (byName || []).map((row) =>
+    mapPgAttemptToExamAttempt(row as PgAttemptRow)
+  );
+}
+
 export async function dbCheckStudentVip(
   studentId: string,
   rawPhone: string,
   clientSessionToken?: string
-): Promise<{ isPremium: boolean; sessionKicked: boolean }> {
+): Promise<{ isPremium: boolean; sessionKicked: boolean; trialUsed?: boolean }> {
   const phone = normalizeEgyptianPhone(rawPhone) || rawPhone.trim();
+  const safeId = sanitizeFilterToken(studentId);
+  const safePhone = sanitizeFilterToken(phone);
   const sb = getSupabaseAdmin();
 
-  // Check single-device session validity from cloud store first
+  if (sb && (safeId || safePhone)) {
+    const filters: string[] = [];
+    if (safeId) filters.push(`id.eq.${safeId}`);
+    if (safePhone) filters.push(`phone.eq.${safePhone}`);
+
+    const { data: stuRows, error: stuErr } = await sb
+      .from("students")
+      .select("is_premium, vip_expires_at, active_session_token, trial_used")
+      .or(filters.join(","));
+
+    if (!stuErr && stuRows && stuRows.length > 0) {
+      const trialUsed = stuRows.some((r) => Boolean(r.trial_used));
+      const sessionKicked = Boolean(
+        clientSessionToken &&
+        stuRows.some(
+          (r) =>
+            r.active_session_token &&
+            r.active_session_token !== clientSessionToken
+        )
+      );
+
+      if (stuRows.some((r) => isVipStillActive(r.is_premium, r.vip_expires_at))) {
+        return { isPremium: !sessionKicked, sessionKicked, trialUsed };
+      }
+
+      const hasExpiredVip = stuRows.some(
+        (r) => r.vip_expires_at && !isVipStillActive(true, r.vip_expires_at)
+      );
+      if (!hasExpiredVip && phone) {
+        const { data: payRows } = await sb
+          .from("payment_requests")
+          .select("status")
+          .eq("phone", phone)
+          .eq("status", "approved")
+          .limit(1);
+        if (payRows && payRows.length > 0) {
+          return { isPremium: !sessionKicked, sessionKicked, trialUsed };
+        }
+      }
+      return { isPremium: false, sessionKicked, trialUsed };
+    }
+  }
+
   let sessionKicked = false;
   const fallbackDb = await readFallbackDb(sb);
   const trackedStu = fallbackDb.students.find(
@@ -842,6 +1101,7 @@ export async function dbCheckStudentVip(
       (studentId && s.id === studentId) ||
       (phone && normalizeEgyptianPhone(s.phone) === phone)
   );
+  const trialUsed = Boolean(trackedStu?.trialUsed);
   if (
     trackedStu?.activeSessionToken &&
     clientSessionToken &&
@@ -850,51 +1110,29 @@ export async function dbCheckStudentVip(
     sessionKicked = true;
   }
 
-  if (sb) {
-    const filters: string[] = [];
-    if (studentId) filters.push(`id.eq.${studentId}`);
-    if (phone) filters.push(`phone.eq.${phone}`);
-    if (filters.length === 0) return { isPremium: false, sessionKicked };
-
-    const { data: stuRows, error: stuErr } = await sb
-      .from("students")
-      .select("is_premium")
-      .or(filters.join(","));
-
-    if (!stuErr) {
-      if (stuRows?.some((r) => r.is_premium)) {
-        return { isPremium: !sessionKicked, sessionKicked };
-      }
-
-      if (phone) {
-        const { data: payRows } = await sb
-          .from("payment_requests")
-          .select("status")
-          .eq("phone", phone)
-          .eq("status", "approved")
-          .limit(1);
-        if (payRows && payRows.length > 0) {
-          return { isPremium: !sessionKicked, sessionKicked };
-        }
-      }
-      return { isPremium: false, sessionKicked };
-    }
-  }
-
   const stuVip = fallbackDb.students.some(
     (s) =>
-      s.isPremium &&
+      isVipStillActive(s.isPremium, s.vipExpiresAt) &&
       ((studentId && s.id === studentId) ||
         (phone && normalizeEgyptianPhone(s.phone) === phone))
   );
-  if (stuVip) return { isPremium: !sessionKicked, sessionKicked };
+  if (stuVip) return { isPremium: !sessionKicked, sessionKicked, trialUsed };
+
+  const hasExpiredFallbackVip = Boolean(
+    trackedStu?.vipExpiresAt &&
+    !isVipStillActive(true, trackedStu.vipExpiresAt)
+  );
+  if (hasExpiredFallbackVip) {
+    return { isPremium: false, sessionKicked, trialUsed };
+  }
+
   const payVip = fallbackDb.payments.some(
     (p) =>
       p.status === "approved" &&
       ((studentId && p.studentId === studentId) ||
         (phone && normalizeEgyptianPhone(p.phone) === phone))
   );
-  return { isPremium: payVip && !sessionKicked, sessionKicked };
+  return { isPremium: payVip && !sessionKicked, sessionKicked, trialUsed };
 }
 
 // --- Attempts ---
@@ -946,22 +1184,7 @@ export async function dbGetFullAttemptById(
 
     if (!error) {
       if (!row) return null;
-      return {
-        id: row.id,
-        studentId: row.student_id || undefined,
-        studentName: row.student_name,
-        governorate: row.governorate,
-        stream: row.stream,
-        subjectId: row.subject_id,
-        score: row.score,
-        total: row.total,
-        timeTakenSeconds: row.time_taken_seconds,
-        questionIds: row.question_ids || [],
-        answers: row.answers || {},
-        weakestThreeLessonIds: row.weakest_three_lesson_ids || [],
-        lessonBreakdown: row.lesson_breakdown || [],
-        createdAt: row.created_at,
-      };
+      return mapPgAttemptToExamAttempt(row as PgAttemptRow);
     }
   }
 
@@ -998,22 +1221,7 @@ export async function dbGetAllAttempts(): Promise<ExamAttempt[]> {
     if (!error && data) {
       return data
         .filter((row) => !isTestRecord(row.student_name))
-        .map((row) => ({
-          id: row.id,
-        studentId: row.student_id || undefined,
-        studentName: row.student_name,
-        governorate: row.governorate,
-        stream: row.stream,
-        subjectId: row.subject_id,
-        score: row.score,
-        total: row.total,
-        timeTakenSeconds: row.time_taken_seconds,
-        questionIds: row.question_ids || [],
-        answers: row.answers || {},
-        weakestThreeLessonIds: row.weakest_three_lesson_ids || [],
-        lessonBreakdown: row.lesson_breakdown || [],
-        createdAt: row.created_at,
-      }));
+        .map((row) => mapPgAttemptToExamAttempt(row as PgAttemptRow));
     }
   }
 
@@ -1066,17 +1274,17 @@ export async function dbGetPayments(): Promise<PaymentRequest[]> {
         .filter((row) => !isTestRecord(row.student_name))
         .map((row) => ({
           id: row.id,
-        studentId: row.student_id,
-        studentName: row.student_name,
-        phone: normalizeEgyptianPhone(row.phone) || row.phone,
-        governorate: row.governorate,
-        method: row.method,
-        senderReference: row.sender_reference,
-        planName: row.plan_name,
-        amountEgp: Number(row.amount_egp),
-        status: row.status,
-        createdAt: row.created_at,
-      }));
+          studentId: row.student_id,
+          studentName: row.student_name,
+          phone: normalizeEgyptianPhone(row.phone) || row.phone,
+          governorate: row.governorate,
+          method: row.method,
+          senderReference: row.sender_reference,
+          planName: row.plan_name,
+          amountEgp: Number(row.amount_egp),
+          status: row.status,
+          createdAt: row.created_at,
+        }));
     }
   }
 
@@ -1094,20 +1302,46 @@ export async function dbUpdatePaymentStatus(
       .from("payment_requests")
       .update({ status })
       .eq("id", paymentId)
-      .select("student_id, student_name, phone, governorate")
+      .select("student_id, student_name, phone, governorate, plan_name")
       .maybeSingle();
 
     if (!error) {
       if (updated && status === "approved") {
         const cleanPhone =
           normalizeEgyptianPhone(updated.phone) || updated.phone;
+        const safeId = sanitizeFilterToken(updated.student_id);
+        const safePhone = sanitizeFilterToken(cleanPhone);
+        const orFilters: string[] = [];
+        if (safeId) orFilters.push(`id.eq.${safeId}`);
+        if (safePhone) orFilters.push(`phone.eq.${safePhone}`);
+
+        const { data: existingStu } =
+          orFilters.length > 0
+            ? await sb
+              .from("students")
+              .select("id, stream, email, vip_expires_at, pin_hash, referral_code")
+              .or(orFilters.join(","))
+              .limit(1)
+              .maybeSingle()
+            : { data: null };
+
+        const durationDays = inferPlanDays(updated.plan_name);
+        const nextExpiry = computeExtendedVipExpiry(
+          existingStu?.vip_expires_at,
+          durationDays
+        );
+
         await sb.from("students").upsert({
-          id: updated.student_id,
+          id: existingStu?.id || updated.student_id,
           name: updated.student_name,
+          email: existingStu?.email || null,
           phone: cleanPhone,
           governorate: updated.governorate,
-          stream: "science_bio",
+          stream: existingStu?.stream || "science_bio",
           is_premium: true,
+          vip_expires_at: nextExpiry,
+          pin_hash: existingStu?.pin_hash || null,
+          referral_code: existingStu?.referral_code || null,
         });
       }
       return;
@@ -1120,6 +1354,7 @@ export async function dbUpdatePaymentStatus(
     target.status = status;
     const cleanPhone = normalizeEgyptianPhone(target.phone) || target.phone;
     if (status === "approved") {
+      const durationDays = inferPlanDays(target.planName);
       const stu = db.students.find(
         (s) =>
           s.id === target.studentId ||
@@ -1127,6 +1362,10 @@ export async function dbUpdatePaymentStatus(
       );
       if (stu) {
         stu.isPremium = true;
+        stu.vipExpiresAt = computeExtendedVipExpiry(
+          stu.vipExpiresAt,
+          durationDays
+        );
       } else {
         db.students.unshift({
           id: target.studentId,
@@ -1136,6 +1375,7 @@ export async function dbUpdatePaymentStatus(
           governorate: target.governorate,
           stream: "science_bio",
           isPremium: true,
+          vipExpiresAt: computeExtendedVipExpiry(null, durationDays),
           createdAt: new Date().toISOString(),
         });
       }
@@ -1149,6 +1389,23 @@ export async function dbGetContestRegistrations(): Promise<
   ServerContestRegistration[]
 > {
   const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("contest_registrations")
+      .select("*")
+      .order("registered_at", { ascending: false })
+      .limit(2000);
+    if (!error && data) {
+      return data.map((row) => ({
+        contestId: row.contest_id,
+        fullName: row.full_name,
+        phone: normalizeEgyptianPhone(row.phone) || row.phone,
+        stream: row.stream,
+        governorate: row.governorate,
+        registeredAt: row.registered_at,
+      }));
+    }
+  }
   const db = await readFallbackDb(sb);
   return db.contestRegistrations || [];
 }
@@ -1164,7 +1421,48 @@ export async function dbRegisterContest(
   if (!cleanPhone || !isValidEgyptianMobile(cleanPhone)) {
     return { ok: false };
   }
+  const record: ServerContestRegistration = {
+    ...reg,
+    phone: cleanPhone,
+  };
   const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb.from("contest_registrations").insert({
+      id: `creg-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
+      contest_id: record.contestId,
+      full_name: record.fullName,
+      phone: cleanPhone,
+      stream: record.stream || "science_bio",
+      governorate: record.governorate,
+      registered_at: record.registeredAt || new Date().toISOString(),
+    });
+    if (!error) {
+      return { ok: true, existing: record };
+    }
+    if (error.code === "23505") {
+      const { data: dupRow } = await sb
+        .from("contest_registrations")
+        .select("*")
+        .eq("contest_id", record.contestId)
+        .eq("phone", cleanPhone)
+        .maybeSingle();
+      return {
+        ok: false,
+        duplicate: true,
+        existing: dupRow
+          ? {
+            contestId: dupRow.contest_id,
+            fullName: dupRow.full_name,
+            phone: dupRow.phone,
+            stream: dupRow.stream,
+            governorate: dupRow.governorate,
+            registeredAt: dupRow.registered_at,
+          }
+          : record,
+      };
+    }
+  }
+
   const db = await readFallbackDb(sb);
   const existing = db.contestRegistrations.find(
     (r) =>
@@ -1174,10 +1472,6 @@ export async function dbRegisterContest(
   if (existing) {
     return { ok: false, duplicate: true, existing };
   }
-  const record: ServerContestRegistration = {
-    ...reg,
-    phone: cleanPhone,
-  };
   db.contestRegistrations.unshift(record);
   await writeFallbackDb(sb, db);
   return { ok: true, existing: record };
@@ -1212,6 +1506,76 @@ export async function dbAuthLogin(params: {
   }
 
   const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: pgRow, error: pgErr } = await sb
+      .from("students")
+      .select("*")
+      .eq("phone", cleanPhone)
+      .limit(1)
+      .maybeSingle();
+
+    if (!pgErr && pgRow) {
+      const pgStu = pgRow as PgStudentRow;
+      if (!pgStu.pin_hash) {
+        return {
+          ok: false,
+          error:
+            "الحساب ده ملوش كود سري — لحماية حسابك ممنوع الدخول برقم الموبايل فقط. سجّل بحساب جوجل أو تواصل مع الدعم 01033667940.",
+        };
+      }
+      if (!verifyPinHash(cleanPin, pgStu.pin_hash)) {
+        return { ok: false, error: "الكود السري غير صحيح — جرّب تاني." };
+      }
+
+      const sessionToken = createSessionToken();
+      const nextPinHash = pgStu.pin_hash.startsWith("scrypt$")
+        ? pgStu.pin_hash
+        : hashPin(cleanPin);
+
+      let nextIsPremium = isVipStillActive(pgStu.is_premium, pgStu.vip_expires_at);
+      const hasExpiredVip = Boolean(
+        pgStu.vip_expires_at && !isVipStillActive(true, pgStu.vip_expires_at)
+      );
+      if (!nextIsPremium && !hasExpiredVip) {
+        const { data: payRows } = await sb
+          .from("payment_requests")
+          .select("status")
+          .eq("phone", cleanPhone)
+          .eq("status", "approved")
+          .limit(1);
+        if (payRows && payRows.length > 0) nextIsPremium = true;
+      }
+
+      const { error: updErr } = await sb
+        .from("students")
+        .update({
+          pin_hash: nextPinHash,
+          is_premium: nextIsPremium,
+          active_session_token: sessionToken,
+        })
+        .eq("id", pgStu.id);
+
+      if (!updErr) {
+        const attempts = await fetchPgAttemptsForStudent(
+          sb,
+          pgStu.id,
+          pgStu.name,
+          pgStu.governorate
+        );
+        return {
+          ok: true,
+          student: mapPgStudentToProfile({
+            ...pgStu,
+            pin_hash: nextPinHash,
+            is_premium: nextIsPremium,
+          }),
+          attempts,
+          sessionToken,
+        };
+      }
+    }
+  }
+
   const db = await readFallbackDb(sb);
   const stu = db.students.find(
     (s) => normalizeEgyptianPhone(s.phone) === cleanPhone
@@ -1245,7 +1609,13 @@ export async function dbAuthLogin(params: {
   if (!stu.pin.startsWith("scrypt$")) {
     stu.pin = hashPin(cleanPin);
   }
-  stu.isPremium = Boolean(stu.isPremium || approvedPay);
+  const hasExpiredVip = Boolean(
+    stu.vipExpiresAt && !isVipStillActive(true, stu.vipExpiresAt)
+  );
+  stu.isPremium = Boolean(
+    isVipStillActive(stu.isPremium, stu.vipExpiresAt) ||
+    (!hasExpiredVip && approvedPay)
+  );
   stu.activeSessionToken = sessionToken;
   await writeFallbackDb(sb, db);
 
@@ -1294,6 +1664,70 @@ export async function dbAuthRegister(params: {
   }
 
   const sb = getSupabaseAdmin();
+  const sessionToken = createSessionToken();
+  const hashedPin = hashPin(cleanPin);
+  const nowIso = new Date().toISOString();
+
+  if (sb) {
+    const { data: existingPg, error: pgCheckErr } = await sb
+      .from("students")
+      .select("id, pin_hash")
+      .eq("phone", cleanPhone)
+      .limit(1)
+      .maybeSingle();
+
+    if (!pgCheckErr) {
+      if (existingPg) {
+        return {
+          ok: false,
+          error: existingPg.pin_hash
+            ? "الرقم ده مسجّل بالفعل بكود سري — ادخل من تبويب «تسجيل الدخول»."
+            : "الرقم ده مرتبط بحساب موجود بالفعل — لحماية حسابك سجّل بحساب جوجل أو تواصل مع الدعم 01033667940.",
+        };
+      }
+
+      const { data: payRows } = await sb
+        .from("payment_requests")
+        .select("status")
+        .eq("phone", cleanPhone)
+        .eq("status", "approved")
+        .limit(1);
+      const approvedPay = Boolean(payRows && payRows.length > 0);
+      const newId = `stu-${Date.now()}`;
+
+      const { error: insErr } = await sb.from("students").insert({
+        id: newId,
+        name: cleanName,
+        email: `${newId}@meqyas.local`,
+        phone: cleanPhone,
+        governorate: params.governorate,
+        stream: params.stream,
+        is_premium: approvedPay,
+        pin_hash: hashedPin,
+        active_session_token: sessionToken,
+        created_at: nowIso,
+      });
+
+      if (!insErr) {
+        return {
+          ok: true,
+          student: {
+            id: newId,
+            name: cleanName,
+            email: `${newId}@meqyas.local`,
+            phone: cleanPhone,
+            governorate: params.governorate,
+            stream: params.stream,
+            isPremium: approvedPay,
+            pin: "****",
+            createdAt: nowIso,
+          },
+          sessionToken,
+        };
+      }
+    }
+  }
+
   const db = await readFallbackDb(sb);
   const existing = db.students.find(
     (s) => normalizeEgyptianPhone(s.phone) === cleanPhone
@@ -1311,8 +1745,6 @@ export async function dbAuthRegister(params: {
     (p) =>
       normalizeEgyptianPhone(p.phone) === cleanPhone && p.status === "approved"
   );
-  const sessionToken = createSessionToken();
-  const hashedPin = hashPin(cleanPin);
 
   const newStu: StudentProfile = {
     id: `stu-${Date.now()}`,
@@ -1324,7 +1756,7 @@ export async function dbAuthRegister(params: {
     isPremium: approvedPay,
     pin: hashedPin,
     activeSessionToken: sessionToken,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso,
   };
   db.students.unshift(newStu);
   await writeFallbackDb(sb, db);
@@ -1355,9 +1787,103 @@ export async function dbAuthGoogle(params: {
   }
   const cleanName = params.name.trim() || cleanEmail.split("@")[0];
   const sb = getSupabaseAdmin();
-  const db = await readFallbackDb(sb);
   const sessionToken = createSessionToken();
 
+  if (sb) {
+    const { data: pgRow, error: pgErr } = await sb
+      .from("students")
+      .select("*")
+      .ilike("email", cleanEmail)
+      .limit(1)
+      .maybeSingle();
+
+    if (!pgErr) {
+      if (pgRow) {
+        const pgStu = pgRow as PgStudentRow;
+        const nextName = pgStu.name || cleanName;
+        let nextIsPremium = isVipStillActive(
+          pgStu.is_premium,
+          pgStu.vip_expires_at
+        );
+        const hasExpiredVip = Boolean(
+          pgStu.vip_expires_at && !isVipStillActive(true, pgStu.vip_expires_at)
+        );
+        const cleanPhone = normalizeEgyptianPhone(pgStu.phone);
+        if (!nextIsPremium && !hasExpiredVip && cleanPhone) {
+          const { data: payRows } = await sb
+            .from("payment_requests")
+            .select("status")
+            .eq("phone", cleanPhone)
+            .eq("status", "approved")
+            .limit(1);
+          if (payRows && payRows.length > 0) nextIsPremium = true;
+        }
+
+        const { error: updErr } = await sb
+          .from("students")
+          .update({
+            name: nextName,
+            is_premium: nextIsPremium,
+            active_session_token: sessionToken,
+          })
+          .eq("id", pgStu.id);
+
+        if (!updErr) {
+          const attempts = await fetchPgAttemptsForStudent(
+            sb,
+            pgStu.id,
+            nextName,
+            pgStu.governorate
+          );
+          return {
+            ok: true,
+            student: mapPgStudentToProfile({
+              ...pgStu,
+              name: nextName,
+              is_premium: nextIsPremium,
+            }),
+            attempts,
+            sessionToken,
+          };
+        }
+      } else {
+        const newId = `gstu-${params.googleId.slice(0, 12) || Date.now()}`;
+        const nowIso = new Date().toISOString();
+        const gov = params.governorate || "القاهرة";
+        const stream = params.stream || "science_bio";
+        const { error: insErr } = await sb.from("students").insert({
+          id: newId,
+          name: cleanName,
+          email: cleanEmail,
+          phone: "",
+          governorate: gov,
+          stream,
+          is_premium: false,
+          active_session_token: sessionToken,
+          created_at: nowIso,
+        });
+        if (!insErr) {
+          return {
+            ok: true,
+            student: {
+              id: newId,
+              name: cleanName,
+              email: cleanEmail,
+              phone: "",
+              governorate: gov,
+              stream,
+              isPremium: false,
+              createdAt: nowIso,
+            },
+            attempts: [],
+            sessionToken,
+          };
+        }
+      }
+    }
+  }
+
+  const db = await readFallbackDb(sb);
   const existing = db.students.find(
     (s) => s.email && s.email.trim().toLowerCase() === cleanEmail
   );
@@ -1367,13 +1893,19 @@ export async function dbAuthGoogle(params: {
     existing.activeSessionToken = sessionToken;
     const approvedPay = existing.phone
       ? db.payments.some(
-          (p) =>
-            normalizeEgyptianPhone(p.phone) ===
-              normalizeEgyptianPhone(existing.phone) &&
-            p.status === "approved"
-        )
+        (p) =>
+          normalizeEgyptianPhone(p.phone) ===
+          normalizeEgyptianPhone(existing.phone) &&
+          p.status === "approved"
+      )
       : false;
-    existing.isPremium = Boolean(existing.isPremium || approvedPay);
+    const hasExpiredVip = Boolean(
+      existing.vipExpiresAt && !isVipStillActive(true, existing.vipExpiresAt)
+    );
+    existing.isPremium = Boolean(
+      isVipStillActive(existing.isPremium, existing.vipExpiresAt) ||
+      (!hasExpiredVip && approvedPay)
+    );
     await writeFallbackDb(sb, db);
 
     const attempts = db.attempts.filter((a) => a.studentId === existing.id);
@@ -1412,6 +1944,23 @@ export async function dbAuthGoogle(params: {
 // --- Beta VIP Promo Codes ---
 export async function dbGetPromoCodes(): Promise<ServerPromoCode[]> {
   const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from("promo_codes")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (!error && data) {
+      return data.map((row) => ({
+        code: row.code,
+        label: row.label,
+        durationDays: Number(row.duration_days),
+        maxUses: Number(row.max_uses),
+        usedByIds: Array.isArray(row.used_by_ids) ? row.used_by_ids : [],
+        active: Boolean(row.active),
+        createdAt: row.created_at,
+      }));
+    }
+  }
   const db = await readFallbackDb(sb);
   return db.promoCodes || [];
 }
@@ -1426,11 +1975,6 @@ export async function dbCreatePromoCode(params: {
   if (cleanCode.length < 4) {
     return { ok: false, error: "الكود لازم يكون ٤ حروف/أرقام على الأقل." };
   }
-  const sb = getSupabaseAdmin();
-  const db = await readFallbackDb(sb);
-  if (db.promoCodes.some((p) => p.code === cleanCode)) {
-    return { ok: false, error: "الكود ده موجود بالفعل." };
-  }
   const promo: ServerPromoCode = {
     code: cleanCode,
     label: params.label.trim() || "دعوة Beta VIP",
@@ -1440,6 +1984,28 @@ export async function dbCreatePromoCode(params: {
     active: true,
     createdAt: new Date().toISOString(),
   };
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb.from("promo_codes").insert({
+      code: promo.code,
+      label: promo.label,
+      duration_days: promo.durationDays,
+      max_uses: promo.maxUses,
+      used_by_ids: [],
+      active: true,
+      created_at: promo.createdAt,
+    });
+    if (!error) return { ok: true, promo };
+    if (error.code === "23505") {
+      return { ok: false, error: "الكود ده موجود بالفعل." };
+    }
+  }
+
+  const db = await readFallbackDb(sb);
+  if (db.promoCodes.some((p) => p.code === cleanCode)) {
+    return { ok: false, error: "الكود ده موجود بالفعل." };
+  }
   db.promoCodes.unshift(promo);
   await writeFallbackDb(sb, db);
   return { ok: true, promo };
@@ -1448,6 +2014,13 @@ export async function dbCreatePromoCode(params: {
 export async function dbTogglePromoCode(code: string, active: boolean): Promise<void> {
   const cleanCode = code.trim().toUpperCase();
   const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb
+      .from("promo_codes")
+      .update({ active })
+      .eq("code", cleanCode);
+    if (!error) return;
+  }
   const db = await readFallbackDb(sb);
   const target = db.promoCodes.find((p) => p.code === cleanCode);
   if (target) {
@@ -1467,7 +2040,90 @@ export async function dbRedeemPromoCode(params: {
   if (!cleanCode) {
     return { ok: false, error: "اكتب كود التفعيل أولاً." };
   }
+
+  const cleanPhone = params.phone ? normalizeEgyptianPhone(params.phone) : "";
+  const cleanEmail = (params.email || "").trim().toLowerCase();
   const sb = getSupabaseAdmin();
+
+  if (sb) {
+    const { data: promoRow, error: promoErr } = await sb
+      .from("promo_codes")
+      .select("*")
+      .eq("code", cleanCode)
+      .maybeSingle();
+
+    if (!promoErr) {
+      if (!promoRow || !promoRow.active) {
+        return { ok: false, error: "كود التفعيل غير صحيح أو غير مفعّل." };
+      }
+      const usedByIds: string[] = Array.isArray(promoRow.used_by_ids)
+        ? promoRow.used_by_ids
+        : [];
+      if (usedByIds.length >= Number(promoRow.max_uses)) {
+        return { ok: false, error: "عذراً، الكود ده وصل للحد الأقصى من الاستخدام." };
+      }
+
+      const safeId = sanitizeFilterToken(params.studentId);
+      const safePhone = sanitizeFilterToken(cleanPhone);
+      let pgStu: PgStudentRow | null = null;
+      if (safeId || safePhone) {
+        const filters: string[] = [];
+        if (safeId) filters.push(`id.eq.${safeId}`);
+        if (safePhone) filters.push(`phone.eq.${safePhone}`);
+        const { data } = await sb
+          .from("students")
+          .select("*")
+          .or(filters.join(","))
+          .limit(1)
+          .maybeSingle();
+        if (data) pgStu = data as PgStudentRow;
+      }
+      if (!pgStu && cleanEmail && !cleanEmail.endsWith("@meqyas.local")) {
+        const { data } = await sb
+          .from("students")
+          .select("*")
+          .ilike("email", cleanEmail)
+          .limit(1)
+          .maybeSingle();
+        if (data) pgStu = data as PgStudentRow;
+      }
+
+      if (pgStu) {
+        if (
+          pgStu.active_session_token &&
+          params.sessionToken &&
+          pgStu.active_session_token !== params.sessionToken
+        ) {
+          return { ok: false, error: "انتهت جلستك — سجّل دخول مرة أخرى." };
+        }
+        if (usedByIds.includes(pgStu.id)) {
+          return { ok: false, error: "استخدمت الكود ده على حسابك بالفعل!" };
+        }
+
+        const newExp = computeExtendedVipExpiry(
+          pgStu.vip_expires_at,
+          Number(promoRow.duration_days) || 30
+        );
+        const { error: stuUpdErr } = await sb
+          .from("students")
+          .update({ is_premium: true, vip_expires_at: newExp })
+          .eq("id", pgStu.id);
+        if (stuUpdErr) {
+          return { ok: false, error: "تعذر تحديث اشتراك الحساب — حاول تاني." };
+        }
+        await sb
+          .from("promo_codes")
+          .update({ used_by_ids: [...usedByIds, pgStu.id] })
+          .eq("code", cleanCode);
+        return { ok: true, vipExpiresAt: newExp };
+      }
+      return {
+        ok: false,
+        error: "سجّل دخولك أولاً (بجوجل أو برقمك + الكود السري) عشان نفعّل الـ VIP على حسابك.",
+      };
+    }
+  }
+
   const db = await readFallbackDb(sb);
   const promo = db.promoCodes.find((p) => p.code === cleanCode && p.active);
   if (!promo) {
@@ -1477,8 +2133,6 @@ export async function dbRedeemPromoCode(params: {
     return { ok: false, error: "عذراً، الكود ده وصل للحد الأقصى من الاستخدام." };
   }
 
-  const cleanPhone = params.phone ? normalizeEgyptianPhone(params.phone) : "";
-  const cleanEmail = (params.email || "").trim().toLowerCase();
   const stu = db.students.find(
     (s) =>
       (params.studentId && s.id === params.studentId) ||
@@ -1504,17 +2158,19 @@ export async function dbRedeemPromoCode(params: {
     return { ok: false, error: "استخدمت الكود ده على حسابك بالفعل!" };
   }
 
-  const nowMs = Date.now();
-  const currentExpMs = stu.vipExpiresAt ? new Date(stu.vipExpiresAt).getTime() : 0;
-  const baseMs = currentExpMs > nowMs ? currentExpMs : nowMs;
-  const newExp = new Date(
-    baseMs + promo.durationDays * 24 * 60 * 60 * 1000
-  ).toISOString();
+  const newExp = computeExtendedVipExpiry(stu.vipExpiresAt, promo.durationDays);
 
   stu.isPremium = true;
   stu.vipExpiresAt = newExp;
   promo.usedByIds.push(stu.id);
   await writeFallbackDb(sb, db);
+
+  if (sb) {
+    await sb
+      .from("students")
+      .update({ is_premium: true, vip_expires_at: newExp })
+      .eq("id", stu.id);
+  }
   return { ok: true, vipExpiresAt: newExp };
 }
 
@@ -1523,6 +2179,29 @@ export async function dbGetReviews(
   onlyApproved = false
 ): Promise<ServerStudentReview[]> {
   const sb = getSupabaseAdmin();
+  if (sb) {
+    let query = sb
+      .from("student_reviews")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (onlyApproved) {
+      query = query.eq("status", "approved");
+    }
+    const { data, error } = await query;
+    if (!error && data) {
+      return data.map((row) => ({
+        id: row.id,
+        studentName: row.student_name,
+        governorate: row.governorate,
+        stream: row.stream,
+        rating: Number(row.rating),
+        comment: row.comment,
+        status: row.status as ServerStudentReview["status"],
+        createdAt: row.created_at,
+      }));
+    }
+  }
   const db = await readFallbackDb(sb);
   const all = db.reviews || [];
   return onlyApproved ? all.filter((r) => r.status === "approved") : all;
@@ -1544,9 +2223,7 @@ export async function dbSubmitReview(params: {
       error: "اكتب اسمك ورأيك بوضوح (١٠ حروف على الأقل).",
     };
   }
-  const sb = getSupabaseAdmin();
-  const db = await readFallbackDb(sb);
-  db.reviews.unshift({
+  const review: ServerStudentReview = {
     id: `rev-${Date.now()}`,
     studentName: name.slice(0, 60),
     governorate: (params.governorate || "القاهرة").slice(0, 40),
@@ -1555,7 +2232,25 @@ export async function dbSubmitReview(params: {
     comment: comment.slice(0, 320),
     status: "pending",
     createdAt: new Date().toISOString(),
-  });
+  };
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb.from("student_reviews").insert({
+      id: review.id,
+      student_name: review.studentName,
+      governorate: review.governorate,
+      stream: review.stream,
+      rating: review.rating,
+      comment: review.comment,
+      status: review.status,
+      created_at: review.createdAt,
+    });
+    if (!error) return { ok: true };
+  }
+
+  const db = await readFallbackDb(sb);
+  db.reviews.unshift(review);
   await writeFallbackDb(sb, db);
   return { ok: true };
 }
@@ -1565,10 +2260,134 @@ export async function dbUpdateReviewStatus(
   status: "approved" | "rejected"
 ): Promise<void> {
   const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb
+      .from("student_reviews")
+      .update({ status })
+      .eq("id", reviewId);
+    if (!error) return;
+  }
   const db = await readFallbackDb(sb);
   const target = db.reviews.find((r) => r.id === reviewId);
   if (target) {
     target.status = status;
     await writeFallbackDb(sb, db);
   }
+}
+
+// --- 24-Hour Free VIP Trial (1-Time Per Verified Student Account) ---
+export async function dbActivateFreeTrial(params: {
+  studentId: string;
+  phone?: string;
+  email?: string;
+  sessionToken?: string;
+}): Promise<{ ok: boolean; error?: string; vipExpiresAt?: string }> {
+  const cleanPhone = params.phone ? normalizeEgyptianPhone(params.phone) : "";
+  const cleanEmail = (params.email || "").trim().toLowerCase();
+  const safeId = sanitizeFilterToken(params.studentId);
+  const safePhone = sanitizeFilterToken(cleanPhone);
+
+  const sb = getSupabaseAdmin();
+  if (sb && (safeId || safePhone || (cleanEmail && !cleanEmail.endsWith("@meqyas.local")))) {
+    let pgStu: PgStudentRow | null = null;
+    let pgOk = true;
+    if (safeId || safePhone) {
+      const filters: string[] = [];
+      if (safeId) filters.push(`id.eq.${safeId}`);
+      if (safePhone) filters.push(`phone.eq.${safePhone}`);
+      const { data, error } = await sb
+        .from("students")
+        .select("*")
+        .or(filters.join(","))
+        .limit(1)
+        .maybeSingle();
+      if (error) pgOk = false;
+      else if (data) pgStu = data as PgStudentRow;
+    }
+    if (pgOk && !pgStu && cleanEmail && !cleanEmail.endsWith("@meqyas.local")) {
+      const { data, error } = await sb
+        .from("students")
+        .select("*")
+        .ilike("email", cleanEmail)
+        .limit(1)
+        .maybeSingle();
+      if (error) pgOk = false;
+      else if (data) pgStu = data as PgStudentRow;
+    }
+
+    if (pgOk && pgStu) {
+      if (
+        pgStu.active_session_token &&
+        params.sessionToken &&
+        pgStu.active_session_token !== params.sessionToken
+      ) {
+        return { ok: false, error: "انتهت جلستك — سجّل دخول مرة أخرى." };
+      }
+      if (isVipStillActive(pgStu.is_premium, pgStu.vip_expires_at)) {
+        return {
+          ok: false,
+          error: "حسابك مفعل VIP بالفعل!",
+        };
+      }
+      if (pgStu.trial_used) {
+        return {
+          ok: false,
+          error: "استخدمت التجربة المجانية ٢٤ ساعة على حسابك من قبل.",
+        };
+      }
+
+      const newExp = computeExtendedVipExpiry(null, 1);
+      const { error: updErr } = await sb
+        .from("students")
+        .update({
+          is_premium: true,
+          vip_expires_at: newExp,
+          trial_used: true,
+        })
+        .eq("id", pgStu.id);
+
+      if (!updErr) {
+        return { ok: true, vipExpiresAt: newExp };
+      }
+    }
+  }
+
+  const db = await readFallbackDb(sb);
+  const stu = db.students.find(
+    (s) =>
+      (params.studentId && s.id === params.studentId) ||
+      (cleanPhone && normalizeEgyptianPhone(s.phone) === cleanPhone) ||
+      (cleanEmail &&
+        !cleanEmail.endsWith("@meqyas.local") &&
+        s.email?.toLowerCase() === cleanEmail)
+  );
+  if (!stu) {
+    return {
+      ok: false,
+      error: "سجّل دخولك أولاً (بجوجل أو برقمك + الكود السري) لتفعيل الـ ٢٤ ساعة مجاناً.",
+    };
+  }
+  if (
+    stu.activeSessionToken &&
+    params.sessionToken &&
+    stu.activeSessionToken !== params.sessionToken
+  ) {
+    return { ok: false, error: "انتهت جلستك — سجّل دخول مرة أخرى." };
+  }
+  if (isVipStillActive(stu.isPremium, stu.vipExpiresAt)) {
+    return { ok: false, error: "حسابك مفعل VIP بالفعل!" };
+  }
+  if (stu.trialUsed) {
+    return {
+      ok: false,
+      error: "استخدمت التجربة المجانية ٢٤ ساعة على حسابك من قبل.",
+    };
+  }
+
+  const newExp = computeExtendedVipExpiry(null, 1);
+  stu.isPremium = true;
+  stu.vipExpiresAt = newExp;
+  stu.trialUsed = true;
+  await writeFallbackDb(sb, db);
+  return { ok: true, vipExpiresAt: newExp };
 }

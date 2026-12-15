@@ -11,6 +11,8 @@ create table if not exists public.students (
   governorate text not null,
   stream text not null default 'science_bio',
   is_premium boolean not null default false,
+  pin_hash text,
+  active_session_token text,
   referral_code text unique,
   referred_by text,
   successful_referrals integer not null default 0,
@@ -18,7 +20,13 @@ create table if not exists public.students (
   created_at timestamptz not null default now()
 );
 
+-- ترقية الجداول القائمة تلقائياً عند إعادة تشغيل الملف
+alter table public.students add column if not exists pin_hash text;
+alter table public.students add column if not exists active_session_token text;
+alter table public.students add column if not exists trial_used boolean not null default false;
+
 create index if not exists idx_students_phone on public.students (phone);
+create index if not exists idx_students_email on public.students (email);
 create index if not exists idx_students_ref_code on public.students (referral_code);
 
 create table if not exists public.referrals (
@@ -77,6 +85,47 @@ create table if not exists public.platform_config (
   updated_at timestamptz not null default now()
 );
 
+-- جدول تسجيلات المسابقة الشهرية (منع التكرار برقم الموبايل لكل مسابقة)
+create table if not exists public.contest_registrations (
+  id text primary key,
+  contest_id text not null,
+  full_name text not null,
+  phone text not null,
+  stream text not null default 'science_bio',
+  governorate text not null,
+  registered_at timestamptz not null default now(),
+  unique (contest_id, phone)
+);
+
+create index if not exists idx_contest_regs_contest
+  on public.contest_registrations (contest_id, registered_at desc);
+
+-- جدول أكواد التفعيل والخصم VIP (Beta / دعوات)
+create table if not exists public.promo_codes (
+  code text primary key,
+  label text not null,
+  duration_days integer not null default 30,
+  max_uses integer not null default 50,
+  used_by_ids jsonb not null default '[]'::jsonb,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- جدول تقييمات وآراء الطلاب الحقيقية (تخضع لموافقة الإدارة قبل النشر)
+create table if not exists public.student_reviews (
+  id text primary key,
+  student_name text not null,
+  governorate text not null,
+  stream text not null,
+  rating integer not null check (rating >= 1 and rating <= 5),
+  comment text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_student_reviews_status
+  on public.student_reviews (status, created_at desc);
+
 -- تفعيل Row Level Security حتى لا يتمكن أي طالب من التعديل المباشر من المتصفح
 -- كل العمليات الحساسة تتم عبر السيرفر باستخدام SUPABASE_SERVICE_ROLE_KEY
 alter table public.students enable row level security;
@@ -84,6 +133,9 @@ alter table public.referrals enable row level security;
 alter table public.exam_attempts enable row level security;
 alter table public.payment_requests enable row level security;
 alter table public.platform_config enable row level security;
+alter table public.contest_registrations enable row level security;
+alter table public.promo_codes enable row level security;
+alter table public.student_reviews enable row level security;
 
 -- منح صلاحيات القراءة والكتابة الكاملة لمفتاح السيرفر السري (service_role)
 grant usage on schema public to postgres, anon, authenticated, service_role;

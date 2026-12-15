@@ -330,6 +330,7 @@ export async function registerWithPhonePin(params: {
 export async function syncWithCloudServer(): Promise<{
   isPremium: boolean;
   sessionKicked?: boolean;
+  trialUsed?: boolean;
   successfulReferrals: number;
   storageMode: "supabase" | "local";
 } | null> {
@@ -354,6 +355,7 @@ export async function syncWithCloudServer(): Promise<{
       rankingAttempts: ExamAttempt[];
       isPremium: boolean;
       sessionKicked?: boolean;
+      trialUsed?: boolean;
       referralStats?: {
         referralCode: string;
         successfulReferrals: number;
@@ -389,21 +391,27 @@ export async function syncWithCloudServer(): Promise<{
     }
     const syncedReferrals = data.referralStats?.successfulReferrals ?? 0;
     if (stu) {
+      const serverAuthoritativeVip =
+        stu.id === "stu-admin-test"
+          ? Boolean(stu.isPremium || data.isPremium)
+          : Boolean(data.isPremium);
       const nextStu: StudentProfile = {
         ...stu,
-        isPremium: Boolean(stu.isPremium || data.isPremium),
+        isPremium: serverAuthoritativeVip,
         referralCode:
           data.referralStats?.referralCode ||
           stu.referralCode ||
           generateReferralCode(stu.id),
         successfulReferrals: syncedReferrals,
         vipExpiresAt: data.referralStats?.vipExpiresAt || stu.vipExpiresAt,
+        trialUsed: Boolean(data.trialUsed || stu.trialUsed),
       };
       saveCurrentStudent(nextStu);
     }
 
     return {
       isPremium: data.isPremium,
+      trialUsed: Boolean(data.trialUsed || stu?.trialUsed),
       successfulReferrals: syncedReferrals,
       storageMode: data.storageMode,
     };

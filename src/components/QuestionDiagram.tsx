@@ -4,9 +4,40 @@ import { QuestionDiagramType } from "@/types/platform";
 
 interface Props {
   type?: QuestionDiagramType;
+  imageUrl?: string;
+  sourceLabel?: string;
 }
 
-export default function QuestionDiagram({ type }: Props) {
+function isSafeImageUrl(url?: string): url is string {
+  return Boolean(url && /^(\/(?!\/)|https:\/\/)/.test(url));
+}
+
+export default function QuestionDiagram({ type, imageUrl, sourceLabel }: Props) {
+  if (isSafeImageUrl(imageUrl)) {
+    return (
+      <figure className="my-4 rounded-2xl bg-white border border-slate-200 p-2 sm:p-3">
+        <a
+          href={imageUrl}
+          target="_blank"
+          rel="noreferrer"
+          title="اضغط لتكبير الصورة"
+          className="block"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imageUrl}
+            alt="صورة السؤال"
+            loading="lazy"
+            className="w-full h-auto rounded-xl"
+          />
+        </a>
+        <figcaption className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-slate-500">
+          <span>{sourceLabel || ""}</span>
+          <span>اضغط على الصورة لتكبيرها</span>
+        </figcaption>
+      </figure>
+    );
+  }
   if (!type) return null;
 
   return (

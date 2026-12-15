@@ -96,7 +96,22 @@ export async function POST(req: Request) {
     }
 
     if (body.action === "add_questions" && Array.isArray(body.questions)) {
-      const totalCustom = await dbAddCustomQuestions(body.questions);
+      // Only allow safe image sources (site-relative path or https URL)
+      const cleaned = body.questions.map((q) => {
+        const safeImage =
+          typeof q.imageUrl === "string" && /^(\/(?!\/)|https:\/\/)/.test(q.imageUrl)
+            ? q.imageUrl
+            : undefined;
+        return {
+          ...q,
+          imageUrl: safeImage,
+          sourceLabel:
+            typeof q.sourceLabel === "string"
+              ? q.sourceLabel.slice(0, 80)
+              : undefined,
+        };
+      });
+      const totalCustom = await dbAddCustomQuestions(cleaned);
       return NextResponse.json({ ok: true, totalCustom });
     }
 

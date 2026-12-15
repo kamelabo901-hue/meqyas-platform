@@ -23,11 +23,14 @@ import {
   AdminSettings,
   getAdminSettings,
   getAllLessons,
+  getAllQuestions,
   getCurrentStudent,
+  registerWithPhonePin,
   saveCurrentStudent,
   submitPaymentRequest,
   syncWithCloudServer,
 } from "@/lib/platformStore";
+import { SUBJECTS_META } from "@/data/subjectsMeta";
 import { EGYPT_GOVERNORATES } from "@/data/egyptGovernorates";
 import {
   isValidEgyptianMobile,
@@ -67,6 +70,11 @@ function SubscribeFlow() {
     null
   );
   const [redeemingPromo, setRedeemingPromo] = useState(false);
+  const [trialUsed, setTrialUsed] = useState(false);
+  const [activatingTrial, setActivatingTrial] = useState(false);
+  const [trialMsg, setTrialMsg] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
   const [approvedReviews, setApprovedReviews] = useState<
     Array<{
       id: string;
@@ -86,11 +94,13 @@ function SubscribeFlow() {
       setPhone(stu.phone);
       setGovernorate(stu.governorate);
       setIsPremium(stu.isPremium);
+      setTrialUsed(Boolean(stu.trialUsed));
       if (stu.pin) setAccountPin(stu.pin);
     }
     syncWithCloudServer().then((res) => {
       setSettings(getAdminSettings());
       if (res?.isPremium) setIsPremium(true);
+      if (res?.trialUsed) setTrialUsed(true);
     });
     fetch("/api/public/sync", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -129,6 +139,124 @@ function SubscribeFlow() {
   );
 
   const totalBankLessons = getAllLessons().length;
+  const currentStuForTrial = getCurrentStudent();
+  const hasRealAccountNow = Boolean(
+    currentStuForTrial &&
+      (currentStuForTrial.phone ||
+        (currentStuForTrial.email &&
+          !currentStuForTrial.email.endsWith("@meqyas.local")))
+  );
+  const allBankQuestions = getAllQuestions();
+  const totalBankQuestions = allBankQuestions.length;
+  const subjectBankBreakdown = SUBJECTS_META.filter((s) => s.available).map(
+    (subj) => ({
+      id: subj.id,
+      name: subj.name,
+      lessons: getAllLessons(subj.id).length,
+      questions: allBankQuestions.filter((q) => q.subjectId === subj.id).length,
+    })
+  );
+
+  const handleActivateFreeTrial = async () => {
+    setTrialMsg(null);
+    let stu = getCurrentStudent();
+    const hasRealAccount = Boolean(
+      stu &&
+        (stu.phone || (stu.email && !stu.email.endsWith("@meqyas.local")))
+    );
+    setActivatingTrial(true);
+    try {
+      if (!hasRealAccount) {
+        // Inline quick sign-up: no need to leave the page
+        if (name.trim().length < 2) {
+          setTrialMsg({ ok: false, text: "اكتب اسمك (حرفين على الأقل)." });
+          return;
+        }
+        if (!isValidEgyptianMobile(phone)) {
+          setTrialMsg({
+            ok: false,
+            text: "اكتب رقم موبايل مصري صحيح (١١ رقم يبدأ بـ 01).",
+          });
+          return;
+        }
+        if (!/^\d{4}$/.test(accountPin)) {
+          setTrialMsg({
+            ok: false,
+            text: "اختار كود سري من ٤ أرقام لحماية حسابك.",
+          });
+          return;
+        }
+        const reg = await registerWithPhonePin({
+          name: name.trim(),
+          phone: normalizeEgyptianPhone(phone),
+          pin: accountPin,
+          governorate,
+          stream: "science_bio",
+        });
+        if (!reg.ok) {
+          setTrialMsg({
+            ok: false,
+            text:
+              (reg.error || "تعذر إنشاء الحساب.") +
+              " لو عندك حساب بالفعل سجّل دخولك من زر «دخول» بالأعلى.",
+          });
+          return;
+        }
+        stu = getCurrentStudent();
+      }
+      if (!stu) return;
+      await runTrialRequest(stu);
+    } finally {
+      setActivatingTrial(false);
+    }
+  };
+
+  const runTrialRequest = async (stu: NonNullable<ReturnType<typeof getCurrentStudent>>) => {
+    setTrialMsg(null);
+    try {
+      const sessionToken =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem("meqyas_session_token_v1") || ""
+          : "";
+      const res = await fetch("/api/public/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "activate_trial",
+          promo: {
+            studentId: stu.id,
+            phone: stu.phone,
+            email: stu.email,
+            sessionToken,
+          },
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        vipExpiresAt?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setTrialMsg({
+          ok: false,
+          text: data.error || "تعذر تفعيل التجربة المجانية.",
+        });
+        return;
+      }
+      saveCurrentStudent({
+        ...stu,
+        isPremium: true,
+        trialUsed: true,
+        vipExpiresAt: data.vipExpiresAt,
+      });
+      setTrialUsed(true);
+      setIsPremium(true);
+      trackEvent("free_trial_24h_activated", { student_id: stu.id });
+      window.dispatchEvent(new Event("meqyas-auth-change"));
+    } catch {
+      setTrialMsg({ ok: false, text: "مشكلة في الاتصال — حاول تاني." });
+    }
+  };
 
   const handleCopyDestination = async () => {
     await navigator.clipboard.writeText(destinationValue);
@@ -435,7 +563,7 @@ function SubscribeFlow() {
             <tbody className="divide-y divide-slate-100 font-bold text-slate-700">
               <tr>
                 <td className="py-2.5 px-4">القياس الشامل (٢٠ سؤال)</td>
-                <td className="py-2.5 px-4">متاح للـ ٦ مواد</td>
+                <td className="py-2.5 px-4">متاح للـ ٦ مواد (إعادة واحدة بعد المحطة ١)</td>
                 <td className="py-2.5 px-4 text-emerald-700">غير محدود بأسئلة متجددة</td>
               </tr>
               <tr>
@@ -445,8 +573,8 @@ function SubscribeFlow() {
               </tr>
               <tr>
                 <td className="py-2.5 px-4">تفسيرات أسئلة الامتحان</td>
-                <td className="py-2.5 px-4">أول ٥ أسئلة فقط</td>
-                <td className="py-2.5 px-4 text-emerald-700">كل التفسيرات مفتوحة</td>
+                <td className="py-2.5 px-4">كل تفسيرات أول امتحان مجاناً</td>
+                <td className="py-2.5 px-4 text-emerald-700">تفسيرات كل الامتحانات والإعادات</td>
               </tr>
               <tr>
                 <td className="py-2.5 px-4">خطة إنقاذ ٧ أيام</td>
@@ -475,6 +603,115 @@ function SubscribeFlow() {
           </table>
         </div>
       </div>
+
+      {/* Real Question Bank Proof per Subject */}
+      <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm sm:text-base font-black text-slate-900">
+            📦 إيه اللي جوه الاشتراك فعلياً؟ ({totalBankQuestions} سؤال في {totalBankLessons} درس)
+          </h2>
+          <span className="text-[11px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+            أرقام فعلية من بنك المنصة
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+          {subjectBankBreakdown.map((item) => (
+            <div
+              key={item.id}
+              className="rounded-2xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex items-center justify-between"
+            >
+              <span className="font-black text-slate-900">{item.name}</span>
+              <span className="font-bold text-blue-700">
+                {item.questions} سؤال ({item.lessons} درس)
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Zero-Risk 24-Hour Instant Free VIP Trial */}
+      {!trialUsed && (
+        <div className="bg-gradient-to-l from-emerald-950 via-slate-900 to-emerald-900 text-white rounded-3xl p-5 sm:p-6 shadow-lg border-2 border-emerald-400/40 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-black bg-emerald-400 text-slate-950 px-3 py-1 rounded-full">
+              <Sparkles className="w-3.5 h-3.5" />
+              متردد تدفع قبل ما تجرب؟
+            </span>
+            <span className="text-[11px] font-bold text-emerald-200">
+              بدون تحويل • تفعيل لحظي على حسابك
+            </span>
+          </div>
+          <h2 className="text-lg sm:text-xl font-black">
+            جرّب اشتراك VIP الكامل مجاناً لمدة ٢٤ ساعة
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            افتح كل امتحانات الأبواب، دفتر أخطائك، والـ {totalBankLessons} درس لمدة
+            يوم كامل مجاناً — ولو حسّيت إنه فرّق في مذاكرتك فعلاً، اشترك بـ{" "}
+            {settings.monthlyPriceEgp} ج.م.
+          </p>
+          {!hasRealAccountNow && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="اسمك"
+                className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2.5 text-sm font-bold text-white placeholder:text-slate-400 focus:border-emerald-300 focus:outline-none"
+              />
+              <input
+                type="tel"
+                dir="ltr"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="01012345678"
+                className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2.5 text-sm font-bold text-white placeholder:text-slate-400 text-right focus:border-emerald-300 focus:outline-none"
+              />
+              <select
+                value={governorate}
+                onChange={(e) => setGovernorate(e.target.value)}
+                className="rounded-xl bg-slate-800 border border-white/20 px-3.5 py-2.5 text-sm font-bold text-white focus:border-emerald-300 focus:outline-none"
+              >
+                {EGYPT_GOVERNORATES.map((g) => (
+                  <option key={g.name} value={g.name}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                dir="ltr"
+                value={accountPin}
+                onChange={(e) =>
+                  setAccountPin(e.target.value.replace(/\D/g, "").slice(0, 4))
+                }
+                placeholder="كود سري ٤ أرقام"
+                className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2.5 text-sm font-bold text-white placeholder:text-slate-400 text-right focus:border-emerald-300 focus:outline-none"
+              />
+            </div>
+          )}
+          <button
+            type="button"
+            disabled={activatingTrial}
+            onClick={handleActivateFreeTrial}
+            className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 text-slate-950 font-black text-sm transition"
+          >
+            {activatingTrial
+              ? "جاري تفعيل الـ ٢٤ ساعة..."
+              : "فعّل ٢٤ ساعة VIP مجاناً الآن ←"}
+          </button>
+          {trialMsg && (
+            <p
+              className={`text-xs font-extrabold ${
+                trialMsg.ok ? "text-emerald-300" : "text-amber-300"
+              }`}
+            >
+              {trialMsg.text}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Beta / Gift Promo Code Instant Activation */}
       <div className="bg-indigo-50/70 rounded-3xl p-5 border-2 border-indigo-200 space-y-3">

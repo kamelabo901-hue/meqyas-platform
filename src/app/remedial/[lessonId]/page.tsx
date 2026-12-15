@@ -410,7 +410,7 @@ function RemedialContent() {
                 <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-relaxed">
                   <BidiText text={workedExample.text} />
                 </p>
-                <QuestionDiagram type={workedExample.diagram} />
+                <QuestionDiagram type={workedExample.diagram} imageUrl={workedExample.imageUrl} sourceLabel={workedExample.sourceLabel} />
                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
                   <p className="font-black text-emerald-800">
                     ✓ الإجابة الصحيحة:{" "}
@@ -750,7 +750,7 @@ function RemedialContent() {
               <BidiText text={currentQ.text} />
             </h2>
 
-            <QuestionDiagram type={currentQ.diagram} />
+            <QuestionDiagram type={currentQ.diagram} imageUrl={currentQ.imageUrl} sourceLabel={currentQ.sourceLabel} />
 
             <div className="space-y-3 mt-4">
               {currentQ.options.map((opt, optIdx) => {

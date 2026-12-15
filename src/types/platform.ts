@@ -68,6 +68,10 @@ export interface Question {
   difficulty: "easy" | "medium" | "hard" | "trap";
   text: string;
   diagram?: QuestionDiagramType;
+  /** Optional screenshot-style image of the original question (path under /public or https URL) */
+  imageUrl?: string;
+  /** Optional source label shown under the image, e.g. "نموذج استرشادي 2026" */
+  sourceLabel?: string;
   options: string[];
   correctIndex: number;
   explanation: string;
@@ -111,6 +115,7 @@ export interface StudentProfile {
   referredBy?: string;
   successfulReferrals?: number;
   vipExpiresAt?: string;
+  trialUsed?: boolean;
   createdAt: string;
 }
 

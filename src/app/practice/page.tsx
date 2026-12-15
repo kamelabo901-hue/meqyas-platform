@@ -304,7 +304,7 @@ export default function UnlimitedPracticePage() {
               <p className="font-extrabold text-sm sm:text-base text-slate-900 mb-3">
                 {idx + 1}. {q.text}
               </p>
-              <QuestionDiagram type={q.diagram} />
+              <QuestionDiagram type={q.diagram} imageUrl={q.imageUrl} sourceLabel={q.sourceLabel} />
 
               <div className="space-y-2">
                 {q.options.map((opt, optIdx) => {
