@@ -47,6 +47,7 @@ import { ExamAttempt, StudentProfile } from "@/types/platform";
 import RankShareCardModal from "@/components/RankShareCardModal";
 import BidiText from "@/components/BidiText";
 import StudyPlanWidget from "@/components/StudyPlanWidget";
+import StudentReviewsSection from "@/components/StudentReviewsSection";
 
 export default function ResultsDiagnosisPage() {
   const params = useParams<{ attemptId: string }>();
@@ -910,6 +911,11 @@ export default function ResultsDiagnosisPage() {
           )}
         </div>
       </div>
+
+      <StudentReviewsSection
+        maxDisplay={4}
+        title="إيه رأيك في الامتحان والتشخيص؟ شارك تجربتك"
+      />
 
       <RankShareCardModal
         open={showImageCard}

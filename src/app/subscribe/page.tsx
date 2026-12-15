@@ -38,6 +38,7 @@ import {
   normalizeEgyptianPhone,
 } from "@/lib/phoneUtils";
 import { trackEvent } from "@/lib/analytics";
+import StudentReviewsSection from "@/components/StudentReviewsSection";
 
 function toWhatsappUrl(rawPhone: string, message: string): string {
   const clean = normalizeEgyptianPhone(rawPhone) || "01033667940";
@@ -953,39 +954,12 @@ function SubscribeFlow() {
         )}
       </div>
 
-      {/* Real Approved Student Reviews (Only shown when real approved reviews exist!) */}
-      {approvedReviews.length > 0 && (
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-          <h2 className="text-base sm:text-lg font-black text-slate-900">
-            آراء طلاب ٣ ثانوي حقيقيين جربوا «مِقياس» ({approvedReviews.length})
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {approvedReviews.slice(0, 6).map((rev) => (
-              <div
-                key={rev.id}
-                className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-black text-slate-900">
-                      {rev.studentName}
-                    </p>
-                    <p className="text-[11px] font-bold text-slate-500">
-                      {rev.stream} • {rev.governorate}
-                    </p>
-                  </div>
-                  <span className="text-xs font-black text-amber-500">
-                    {"★".repeat(rev.rating)}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-700 font-semibold leading-relaxed">
-                  «{rev.comment}»
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Real Approved Student Reviews + Motivated Review Submission (+50 XP) */}
+      <StudentReviewsSection
+        reviews={approvedReviews}
+        maxDisplay={6}
+        title="آراء طلاب ٣ ثانوي حقيقيين جربوا «مِقياس»"
+      />
 
       {/* Frequently Asked Questions (FAQ) right above Payment */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3">
