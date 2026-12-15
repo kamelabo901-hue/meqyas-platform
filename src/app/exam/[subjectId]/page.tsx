@@ -33,6 +33,7 @@ import {
   getIncomingReferralCode,
   getQuestionsForChapter,
   getQuestionsForDuel,
+  getSessionToken,
   saveCurrentStudent,
   saveExamAttempt,
 } from "@/lib/platformStore";
@@ -319,9 +320,11 @@ function ExamRunner() {
 
   const handleRequestFinish = useCallback(() => {
     const existing = getCurrentStudent();
+    const hasSession = Boolean(getSessionToken());
     const isSignedIn = Boolean(
       existing &&
-        (existing.phone ||
+        (hasSession ||
+          existing.phone ||
           (existing.email && !existing.email.endsWith("@meqyas.local")))
     );
     if (isSignedIn && existing) {

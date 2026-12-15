@@ -25,6 +25,7 @@ import {
   getAllLessons,
   getAllQuestions,
   getCurrentStudent,
+  getSessionToken,
   registerWithPhonePin,
   saveCurrentStudent,
   submitPaymentRequest,
@@ -214,10 +215,7 @@ function SubscribeFlow() {
   const runTrialRequest = async (stu: NonNullable<ReturnType<typeof getCurrentStudent>>) => {
     setTrialMsg(null);
     try {
-      const sessionToken =
-        typeof window !== "undefined"
-          ? window.localStorage.getItem("meqyas_session_token_v1") || ""
-          : "";
+      const sessionToken = getSessionToken();
       const res = await fetch("/api/public/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -737,10 +735,7 @@ function SubscribeFlow() {
             setRedeemingPromo(true);
             setPromoMsg(null);
             try {
-              const sessionToken =
-                typeof window !== "undefined"
-                  ? window.localStorage.getItem("meqyas_session_token_v1") || ""
-                  : "";
+              const sessionToken = getSessionToken();
               const res = await fetch("/api/public/sync", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },

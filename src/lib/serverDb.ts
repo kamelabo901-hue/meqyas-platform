@@ -598,7 +598,7 @@ export async function dbUpsertStudent(
         ? await sb
           .from("students")
           .select(
-            "id, is_premium, vip_expires_at, pin_hash, referral_code, successful_referrals"
+            "id, is_premium, vip_expires_at, pin_hash, active_session_token, trial_used, referral_code, successful_referrals"
           )
           .or(orParts.join(","))
           .limit(2)
@@ -625,6 +625,8 @@ export async function dbUpsertStudent(
         stream: student.stream,
         is_premium: alreadyVip,
         pin_hash: nextPinHash,
+        active_session_token: primary?.active_session_token || null,
+        trial_used: Boolean(primary?.trial_used),
         referral_code: primary?.referral_code || student.referralCode || null,
         referred_by: student.referredBy || null,
         successful_referrals: primary?.successful_referrals || 0,
@@ -1319,7 +1321,9 @@ export async function dbUpdatePaymentStatus(
           orFilters.length > 0
             ? await sb
               .from("students")
-              .select("id, stream, email, vip_expires_at, pin_hash, referral_code")
+              .select(
+                "id, stream, email, vip_expires_at, pin_hash, active_session_token, trial_used, referral_code"
+              )
               .or(orFilters.join(","))
               .limit(1)
               .maybeSingle()
@@ -1341,6 +1345,8 @@ export async function dbUpdatePaymentStatus(
           is_premium: true,
           vip_expires_at: nextExpiry,
           pin_hash: existingStu?.pin_hash || null,
+          active_session_token: existingStu?.active_session_token || null,
+          trial_used: Boolean(existingStu?.trial_used),
           referral_code: existingStu?.referral_code || null,
         });
       }
