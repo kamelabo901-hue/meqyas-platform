@@ -83,7 +83,7 @@ export default function RootLayout({
         <footer className="py-6 px-4 border-t border-slate-200/80 bg-white/70 text-center text-xs text-slate-500">
           <div className="max-w-xl mx-auto space-y-2">
             <p className="font-extrabold text-slate-700">
-              مِقياس ٣ ثانوي (دفعة ٢٠٢٧) — بإدارة م. محمد كامل
+              مِقياس ٣ ثانوي (دفعة ٢٠٢٧) — بإعداد وتطوير مجموعة من زملائكم الأطباء والمهندسين
             </p>
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 font-bold">
               <a

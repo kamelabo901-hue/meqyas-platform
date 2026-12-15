@@ -71,7 +71,8 @@ export default function TermsAndPrivacyPage() {
             ٤. المسؤول عن المنصة والتواصل المباشر
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-semibold">
-            مؤسس ومشغّل المنصة: <strong>م. محمد كامل</strong>. لأي شكوى أو طلب
+            القائمون على إعداد وتشغيل المنصة:{" "}
+            <strong>مجموعة من زملائكم الأطباء والمهندسين</strong>. لأي شكوى أو طلب
             استرداد أو اقتراح لتطوير بنك الأسئلة، تواصل معنا مباشرة:
           </p>
           <div className="pt-1 flex flex-wrap items-center gap-3">

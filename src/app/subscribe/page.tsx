@@ -604,7 +604,7 @@ function SubscribeFlow() {
               بنك مصنّف بالباب والفخ (٥ مواد لشعبتك — ٦ مواد بالمنصة)
             </p>
             <p className="text-[11px] text-slate-500 font-semibold">
-              مُعدّ ومُراجع وفق مواصفات امتحانات الوزارة لدفعة ٢٠٢٧ بإشراف م. محمد كامل
+              مُعدّ ومُراجع وفق مواصفات امتحانات الوزارة لدفعة ٢٠٢٧ بواسطة مجموعة من زملائكم الأطباء والمهندسين
             </p>
           </div>
         </div>
@@ -612,7 +612,7 @@ function SubscribeFlow() {
         <a
           href={toWhatsappUrl(
             supportPhone,
-            "السلام عليكم م. محمد، عندي استفسار بخصوص الاشتراك في منصة مِقياس دفعة ٢٠٢٧"
+            "السلام عليكم فريق مِقياس، عندي استفسار بخصوص الاشتراك في منصة مِقياس دفعة ٢٠٢٧"
           )}
           target="_blank"
           rel="noreferrer"
@@ -623,7 +623,7 @@ function SubscribeFlow() {
           </div>
           <div>
             <p className="text-xs font-black text-slate-900">
-              تواصل مباشر مع المؤسس ↗
+              تواصل مباشر مع فريق مِقياس ↗
             </p>
             <p className="text-[11px] text-slate-600 font-bold" dir="ltr">
               واتساب: {supportPhone}
@@ -1061,9 +1061,9 @@ function SubscribeFlow() {
                   حوّل مبلغ{" "}
                   <strong className="text-amber-400">{amount} ج.م</strong> إلى{" "}
                   {method === "vodafone_cash"
-                    ? "محفظة فودافون كاش (م. محمد كامل):"
+                    ? "محفظة فودافون كاش (فريق مِقياس):"
                     : isInstapayLink
-                    ? "رابط InstaPay المباشر (م. محمد كامل):"
+                    ? "رابط InstaPay المباشر (فريق مِقياس):"
                     : "عنوان InstaPay:"}
                 </p>
                 {isInstapayLink ? (
@@ -1246,7 +1246,7 @@ function SubscribeFlow() {
             <a
               href={toWhatsappUrl(
                 supportPhone,
-                `السلام عليكم م. محمد، سجلت طلب تفعيل على مِقياس باسم (${name}) ورقم (${phone}) بمبلغ ${amount} ج (${senderRef})`
+                `السلام عليكم فريق مِقياس، سجلت طلب تفعيل على مِقياس باسم (${name}) ورقم (${phone}) بمبلغ ${amount} ج (${senderRef})`
               )}
               target="_blank"
               rel="noreferrer"
@@ -1289,7 +1289,8 @@ function SubscribeFlow() {
           <span>شفافية كاملة: مين ورا «مِقياس» وإيه اللي بتاخده فعلياً؟</span>
         </h3>
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-semibold">
-          مؤسس ومشغّل المنصة: <strong>م. محمد كامل</strong> (رقم التواصل
+          القائمون على إعداد وتشغيل المنصة:{" "}
+          <strong>مجموعة من زملائكم الأطباء والمهندسين</strong> (رقم التواصل
           المباشر: <span dir="ltr">01033667940</span>). مش بنبيعلك «فيديوهات
           يوتيوب مجانية» — الفيديوهات ومحاكاة PhET أدوات مساعدة مجانية من
           أصحابها، أما قيمة اشتراك «مِقياس» الحقيقية فهي:{" "}
