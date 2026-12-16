@@ -66,20 +66,25 @@ export default function Navbar() {
   const isFocusedLesson = pathname.startsWith("/remedial/");
 
   // Honest trial banner: real remaining time, or real saved mistakes after expiry
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(0);
   const [trialBannerDismissed, setTrialBannerDismissed] = useState(false);
   useEffect(() => {
+    setNowMs(Date.now());
     const t = setInterval(() => setNowMs(Date.now()), 60 * 1000);
     return () => clearInterval(t);
   }, []);
   const expMs = student?.vipExpiresAt ? new Date(student.vipExpiresAt).getTime() : 0;
-  const remainingMs = expMs - nowMs;
+  const remainingMs = nowMs > 0 ? expMs - nowMs : 0;
   const trialActive =
+    nowMs > 0 &&
     Boolean(student?.trialUsed && student?.isPremium) &&
     remainingMs > 0 &&
     remainingMs <= 24 * 60 * 60 * 1000 + 60 * 1000;
   const trialExpired =
-    Boolean(student?.trialUsed && !student?.isPremium) && expMs > 0 && remainingMs <= 0;
+    nowMs > 0 &&
+    Boolean(student?.trialUsed && !student?.isPremium) &&
+    expMs > 0 &&
+    remainingMs <= 0;
   const savedMistakesCount = trialExpired ? getActiveMistakes().length : 0;
   const showTrialBanner =
     (trialActive || trialExpired) &&
@@ -97,8 +102,10 @@ export default function Navbar() {
         <Link href="/" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/brand-mascot.jpg"
+            src="/brand-mascot-sm.webp"
             alt="مِقياس"
+            width={36}
+            height={36}
             className="w-9 h-9 rounded-xl object-cover border-2 border-[#0b1628] shadow-sm shrink-0"
           />
           <span className="text-lg font-black tracking-tight text-slate-900">

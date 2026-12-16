@@ -187,8 +187,11 @@ function HomeContent() {
         <div className="mx-auto max-w-xl flex items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/brand-mascot.jpg"
+            src="/brand-mascot-sm.webp"
             alt="شخصية منصة مِقياس"
+            width={96}
+            height={96}
+            fetchPriority="high"
             className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-blue-400/60 shadow-xl shrink-0"
           />
           <div>

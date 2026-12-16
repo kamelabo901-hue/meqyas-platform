@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   AdminSettings,
+  DEFAULT_ADMIN_SETTINGS,
   getAdminSettings,
   getAllLessons,
   getAllQuestions,
@@ -55,7 +56,8 @@ function SubscribeFlow() {
     .toUpperCase()
     .replace(/[^A-Z0-9_-]/g, "");
 
-  const [settings, setSettings] = useState<AdminSettings | null>(null);
+  const [settings, setSettings] = useState<AdminSettings>(DEFAULT_ADMIN_SETTINGS);
+  const [hasRealAccountNow, setHasRealAccountNow] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<"monthly" | "term">("monthly");
   const [method, setMethod] = useState<"vodafone_cash" | "instapay">(
     "vodafone_cash"
@@ -101,6 +103,11 @@ function SubscribeFlow() {
       setGovernorate(stu.governorate);
       setIsPremium(stu.isPremium);
       setTrialUsed(Boolean(stu.trialUsed));
+      setHasRealAccountNow(
+        Boolean(
+          stu.phone || (stu.email && !stu.email.endsWith("@meqyas.local"))
+        )
+      );
       if (stu.pin) setAccountPin(stu.pin);
     }
     syncWithCloudServer().then((res) => {
@@ -119,7 +126,24 @@ function SubscribeFlow() {
     trackEvent("subscribe_view", { reason: reason || "direct" });
   }, [reason]);
 
-  if (!settings) return null;
+  const { totalBankLessons, totalBankQuestions, subjectBankBreakdown } =
+    useMemo(() => {
+      const lessonsAll = getAllLessons();
+      const questionsAll = getAllQuestions();
+      return {
+        totalBankLessons: lessonsAll.length,
+        totalBankQuestions: questionsAll.length,
+        subjectBankBreakdown: SUBJECTS_META.filter((s) => s.available).map(
+          (subj) => ({
+            id: subj.id,
+            name: subj.name,
+            lessons: lessonsAll.filter((l) => l.subjectId === subj.id).length,
+            questions: questionsAll.filter((q) => q.subjectId === subj.id)
+              .length,
+          })
+        ),
+      };
+    }, []);
 
   const amount =
     selectedPlan === "monthly"
@@ -142,25 +166,6 @@ function SubscribeFlow() {
   const termSavingsVsMonthly = Math.max(
     0,
     threeMonthsSeparate - settings.termPriceEgp
-  );
-
-  const totalBankLessons = getAllLessons().length;
-  const currentStuForTrial = getCurrentStudent();
-  const hasRealAccountNow = Boolean(
-    currentStuForTrial &&
-      (currentStuForTrial.phone ||
-        (currentStuForTrial.email &&
-          !currentStuForTrial.email.endsWith("@meqyas.local")))
-  );
-  const allBankQuestions = getAllQuestions();
-  const totalBankQuestions = allBankQuestions.length;
-  const subjectBankBreakdown = SUBJECTS_META.filter((s) => s.available).map(
-    (subj) => ({
-      id: subj.id,
-      name: subj.name,
-      lessons: getAllLessons(subj.id).length,
-      questions: allBankQuestions.filter((q) => q.subjectId === subj.id).length,
-    })
   );
 
   const handleActivateFreeTrial = async () => {

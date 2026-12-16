@@ -3,9 +3,16 @@ import Script from "next/script";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 
-const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "";
-const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || "";
-const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
+// Prevent Vercel Preview deployments from polluting production Clarity/GA4/Meta analytics
+const IS_PROD_DEPLOY =
+  !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production";
+const GA_ID = IS_PROD_DEPLOY ? process.env.NEXT_PUBLIC_GA_ID || "" : "";
+const CLARITY_ID = IS_PROD_DEPLOY
+  ? process.env.NEXT_PUBLIC_CLARITY_ID || ""
+  : "";
+const META_PIXEL_ID = IS_PROD_DEPLOY
+  ? process.env.NEXT_PUBLIC_META_PIXEL_ID || ""
+  : "";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://meqyas-platform.vercel.app";
@@ -51,9 +58,15 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=optional"
         />
       </head>
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f7f8ef] text-slate-900 overflow-x-hidden">

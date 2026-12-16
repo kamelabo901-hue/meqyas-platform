@@ -36,7 +36,7 @@ export interface AdminSettings {
   useBenchmarkCohort: boolean;
 }
 
-const DEFAULT_SETTINGS: AdminSettings = {
+export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   vodafoneCashNumber: "01033667940",
   instapayAddress:
     "https://ipn.eg/S/mohamed.mohamed667940/instapay/5BHoCN",
@@ -45,6 +45,8 @@ const DEFAULT_SETTINGS: AdminSettings = {
   termPriceEgp: 129,
   useBenchmarkCohort: true,
 };
+
+const DEFAULT_SETTINGS = DEFAULT_ADMIN_SETTINGS;
 
 function sanitizeClientSettings(raw?: Partial<AdminSettings> | null): AdminSettings {
   const merged: AdminSettings = {
